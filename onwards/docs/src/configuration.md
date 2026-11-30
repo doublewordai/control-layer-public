@@ -100,6 +100,32 @@ For vLLM or SGLang models controlled by an absolute reasoning budget, retain `re
 
 Budget values are model-specific and should be established through evaluation; the values above are illustrative, not defaults. Chat Completions requests using a budget mapping must set non-null `max_completion_tokens` (or legacy `max_tokens`) above the selected budget. Responses requests must set `max_output_tokens` above it. A missing limit returns `422`; an equal or smaller limit returns `400`. Budgets are never silently clipped.
 
+A chat template that takes its own effort, such as DeepSeek V4.1's integer scale of 1 to 100, can be written to `chat_template_kwargs.reasoning_effort`, as a string or an integer from 1 to 100. Without a `/reasoning_effort` write, the client's `reasoning_effort` is removed, so it can't override the template's (vLLM prefers a top-level effort):
+
+```json
+{
+  "chat_completions": {
+    "unsupported_efforts": [],
+    "writes": [
+      {
+        "target_path": "/chat_template_kwargs/thinking",
+        "values": {
+          "none": false, "minimal": true, "low": true, "medium": true,
+          "high": true, "xhigh": true, "max": true
+        }
+      },
+      {
+        "target_path": "/chat_template_kwargs/reasoning_effort",
+        "values": {
+          "none": 50, "minimal": 50, "low": 50, "medium": 62,
+          "high": 75, "xhigh": 100, "max": 100
+        }
+      }
+    ]
+  }
+}
+```
+
 Binary providers can deliberately collapse all enabled efforts to one boolean while still naming every mapping:
 
 ```json

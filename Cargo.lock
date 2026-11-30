@@ -4873,8 +4873,7 @@ dependencies = [
 [[package]]
 name = "outlet-postgres"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "70f7372a0b0d528651c8f0e8c24ce446ee8248d6fc733b4d9a988cfc909ed2f9"
+source = "git+https://github.com/doublewordai/outlet-postgres?rev=77836d3a45804f30e99d65472530ebea7816c19f#77836d3a45804f30e99d65472530ebea7816c19f"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -6912,8 +6911,7 @@ dependencies = [
 [[package]]
 name = "sqlx-pool-router"
 version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "496d192e561ec3d96bc849e8e7cf803c1f5d13bc8a61082d3628472c3951cd34"
+source = "git+https://github.com/doublewordai/sqlx-pool-router?rev=239e2db9bb8ae3cc4bafee1e9d7635e6b2eb117c#239e2db9bb8ae3cc4bafee1e9d7635e6b2eb117c"
 dependencies = [
  "arc-swap",
  "async-stream",

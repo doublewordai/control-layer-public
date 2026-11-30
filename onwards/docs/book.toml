@@ -6,6 +6,6 @@ language = "en"
 src = "src"
 
 [output.html]
-git-repository-url = "https://github.com/doublewordai/control-layer"
-edit-url-template = "https://github.com/doublewordai/control-layer/edit/main/onwards/docs/{path}"
-site-url = "/control-layer/onwards/"
+git-repository-url = "https://github.com/doublewordai/control-layer-public"
+edit-url-template = "https://github.com/doublewordai/control-layer-public/edit/main/onwards/docs/{path}"
+site-url = "/control-layer-public/onwards/"

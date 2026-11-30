@@ -26,6 +26,11 @@ impl Recorder {
     pub fn class_route_of(&self, model: &str) -> Option<String> {
         self.targets.class_route_of(model)
     }
+
+    pub fn configured_metric_model(&self, model: &str) -> Option<String> {
+        let alias = self.targets.configured_alias(model)?;
+        Some(self.targets.metric_labels(alias).0)
+    }
 }
 
 #[derive(Clone, Debug)]

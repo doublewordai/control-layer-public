@@ -54,7 +54,8 @@ pub async fn error_enrichment_middleware(
         let response = next.run(request).await;
         (Some(serving_name.requested), Some(serving_name.model), span_model, response)
     } else {
-        let (parts, body) = request.into_parts();
+        let (mut parts, body) = request.into_parts();
+        let read_start = tokio::time::Instant::now();
         let bytes = match axum::body::to_bytes(body, usize::MAX).await {
             Ok(b) => b,
             Err(_) => {
@@ -62,6 +63,7 @@ pub async fn error_enrichment_middleware(
                 return next.run(reconstructed).await;
             }
         };
+        crate::inference::latency::PreOnwardsTiming::record_body_read_if_unset(&mut parts.extensions, read_start, read_start.elapsed());
 
         let model_name = serde_json::from_slice::<ChatRequest>(&bytes).ok().map(|req| req.model);
         let lookup_model = model_name.as_deref().map(|model| ServingName::of(&parts.extensions, model).model);

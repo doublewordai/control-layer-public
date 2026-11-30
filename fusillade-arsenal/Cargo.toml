@@ -37,7 +37,7 @@ humantime = "2"
 metrics = "0.24"
 rand = "0.10"
 sqlx = { version = "0.8", features = ["runtime-tokio", "postgres", "uuid", "chrono", "json", "tls-rustls"] }
-sqlx-pool-router = "1.0"
+sqlx-pool-router = { git = "https://github.com/doublewordai/sqlx-pool-router", rev = "239e2db9bb8ae3cc4bafee1e9d7635e6b2eb117c" }
 
 [dev-dependencies]
 percent-encoding = "2"

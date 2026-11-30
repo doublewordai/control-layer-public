@@ -631,7 +631,11 @@ fn validate_write(write: &ReasoningWrite) -> Result<(), ReasoningError> {
         "thinking_token_budget" => segments.len() == 1,
         "reasoning" | "thinking" => true,
         "chat_template_kwargs" => {
-            segments.len() == 2 && matches!(segments[1].as_str(), "thinking" | "enable_thinking")
+            segments.len() == 2
+                && matches!(
+                    segments[1].as_str(),
+                    "thinking" | "enable_thinking" | "reasoning_effort"
+                )
         }
         _ => false,
     };
@@ -644,6 +648,13 @@ fn validate_write(write: &ReasoningWrite) -> Result<(), ReasoningError> {
         if write.target_path == "/thinking_token_budget" && value.as_u64().is_none() {
             return Err(invalid_config(
                 "thinking_token_budget values must be non-negative integers",
+            ));
+        }
+        if write.target_path == "/chat_template_kwargs/reasoning_effort"
+            && !(value.is_string() || value.as_u64().is_some_and(|n| (1..=100).contains(&n)))
+        {
+            return Err(invalid_config(
+                "chat_template_kwargs.reasoning_effort values must be strings or integers from 1 to 100",
             ));
         }
         let bytes = serde_json::to_vec(value)
@@ -1361,6 +1372,75 @@ mod tests {
         let error = config.validate().unwrap_err();
 
         assert!(error.message().contains("every OpenAI reasoning effort"));
+    }
+
+    fn template_effort_config() -> ReasoningTranslationConfig {
+        serde_json::from_value(json!({
+            "chat_completions": {
+                "unsupported_efforts": [],
+                "writes": [
+                    {
+                        "target_path": "/chat_template_kwargs/thinking",
+                        "values": {
+                            "none": false, "minimal": true, "low": true, "medium": true,
+                            "high": true, "xhigh": true, "max": true
+                        }
+                    },
+                    {
+                        "target_path": "/chat_template_kwargs/reasoning_effort",
+                        "values": {
+                            "none": 50, "minimal": 50, "low": 50, "medium": 62,
+                            "high": 75, "xhigh": 100, "max": 100
+                        }
+                    }
+                ]
+            }
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn translates_chat_reasoning_effort_to_an_integer_template_effort() {
+        let config = template_effort_config();
+        config.validate().unwrap();
+        let mut body = json!({
+            "model": "deepseek-v4.1",
+            "messages": [{"role": "user", "content": "Hello"}],
+            "reasoning_effort": "medium"
+        });
+
+        config.apply("/chat/completions", &mut body).unwrap();
+
+        assert_eq!(
+            body.pointer("/chat_template_kwargs/reasoning_effort"),
+            Some(&json!(62))
+        );
+        assert_eq!(
+            body.pointer("/chat_template_kwargs/thinking"),
+            Some(&json!(true))
+        );
+        assert!(body.get("reasoning_effort").is_none());
+    }
+
+    #[test]
+    fn rejects_template_efforts_outside_one_to_one_hundred() {
+        for bad in [json!(0), json!(101), json!(62.5), json!(true)] {
+            let config: ReasoningTranslationConfig = serde_json::from_value(json!({
+                "chat_completions": {
+                    "unsupported_efforts": ["minimal", "low", "medium", "high", "xhigh", "max"],
+                    "writes": [{
+                        "target_path": "/chat_template_kwargs/reasoning_effort",
+                        "values": {"none": bad}
+                    }]
+                }
+            }))
+            .unwrap();
+
+            let error = config.validate().unwrap_err();
+
+            assert_eq!(error.code(), "invalid_translation_config");
+            assert!(error.message().contains("from 1 to 100"), "{bad}");
+        }
     }
 
     #[test]

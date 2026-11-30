@@ -15,7 +15,7 @@
   wrapper.className = "chapter-link-wrapper";
 
   const link = document.createElement("a");
-  link.href = "https://doublewordai.github.io/control-layer/onwards/";
+  link.href = "https://doublewordai.github.io/control-layer-public/onwards/";
   link.target = "_blank";
   link.rel = "noopener noreferrer";
   link.textContent = "Onwards ↗";

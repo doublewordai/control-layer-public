@@ -1,6 +1,6 @@
 # Onwards
 
-[![GitHub](https://img.shields.io/badge/GitHub-doublewordai%2Fcontrol--layer-blue)](https://github.com/doublewordai/control-layer/tree/main/onwards)
+[![GitHub](https://img.shields.io/badge/GitHub-doublewordai%2Fcontrol--layer--public-blue)](https://github.com/doublewordai/control-layer-public/tree/main/onwards)
 
 A Rust-based AI Gateway that provides a unified interface for routing requests to OpenAI-compatible targets. The goal is to be as "transparent" as possible.
 
@@ -158,12 +158,12 @@ netstat -an | grep TIME_WAIT | wc -l  # macOS/Linux
 
 ## Documentation
 
-Full documentation is available at **[doublewordai.github.io/control-layer/onwards](https://doublewordai.github.io/control-layer/onwards/)**, covering:
+Full documentation is available at **[doublewordai.github.io/control-layer-public/onwards](https://doublewordai.github.io/control-layer-public/onwards/)**, covering:
 
-- [Configuration reference](https://doublewordai.github.io/control-layer/onwards/configuration.html)
-- [Authentication](https://doublewordai.github.io/control-layer/onwards/authentication.html)
-- [Rate limiting](https://doublewordai.github.io/control-layer/onwards/rate-limiting.html)
-- [Load balancing](https://doublewordai.github.io/control-layer/onwards/load-balancing.html)
-- [Strict mode](https://doublewordai.github.io/control-layer/onwards/strict-mode.html)
-- [Response sanitization](https://doublewordai.github.io/control-layer/onwards/sanitization.html)
-- [Contributing](https://doublewordai.github.io/control-layer/onwards/contributing.html)
+- [Configuration reference](https://doublewordai.github.io/control-layer-public/onwards/configuration.html)
+- [Authentication](https://doublewordai.github.io/control-layer-public/onwards/authentication.html)
+- [Rate limiting](https://doublewordai.github.io/control-layer-public/onwards/rate-limiting.html)
+- [Load balancing](https://doublewordai.github.io/control-layer-public/onwards/load-balancing.html)
+- [Strict mode](https://doublewordai.github.io/control-layer-public/onwards/strict-mode.html)
+- [Response sanitization](https://doublewordai.github.io/control-layer-public/onwards/sanitization.html)
+- [Contributing](https://doublewordai.github.io/control-layer-public/onwards/contributing.html)

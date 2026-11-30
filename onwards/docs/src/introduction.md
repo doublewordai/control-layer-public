@@ -1,6 +1,6 @@
 # Onwards
 
-[![GitHub](https://img.shields.io/badge/GitHub-doublewordai%2Fcontrol--layer-blue)](https://github.com/doublewordai/control-layer/tree/main/onwards)
+[![GitHub](https://img.shields.io/badge/GitHub-doublewordai%2Fcontrol--layer--public-blue)](https://github.com/doublewordai/control-layer-public/tree/main/onwards)
 
 A Rust-based AI Gateway that provides a unified interface for routing requests to OpenAI-compatible targets. The goal is to be as "transparent" as possible.
 

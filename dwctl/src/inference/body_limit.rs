@@ -59,17 +59,19 @@ impl Drop for Waiting {
     }
 }
 
-pub async fn limit_inference_body(State(max_bytes): State<usize>, request: Request<Body>, next: Next) -> Response {
+pub async fn limit_inference_body(State(max_bytes): State<usize>, mut request: Request<Body>, next: Next) -> Response {
     if request.method() == Method::POST {
         metrics::counter!("dwctl_inference_request_content_types_total", "content_type" => content_type_class(request.headers()))
             .increment(1);
     }
+    let entered_at = super::latency::PreOnwardsTiming::enter(request.extensions_mut());
     let declared = content_encoding(request.headers());
     if max_bytes == 0 && declared == Ok(None) {
         return next.run(request).await;
     }
 
     let (mut parts, body) = request.into_parts();
+    let read_start = tokio::time::Instant::now();
     let bytes = match read_inference_body(&parts.headers, body, max_bytes).await {
         Ok(bytes) => bytes,
         Err(crate::errors::Error::PayloadTooLarge { message }) => {
@@ -89,6 +91,7 @@ pub async fn limit_inference_body(State(max_bytes): State<usize>, request: Reque
             return rejections::refuse(&parts, response, "body_read_failed", None, None);
         }
     };
+    super::latency::PreOnwardsTiming::record_body_read_if_unset(&mut parts.extensions, entered_at, read_start.elapsed());
 
     let body = match declared {
         Ok(None) => return next.run(Request::from_parts(parts, Body::from(bytes))).await,

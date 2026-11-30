@@ -29,6 +29,7 @@ pub async fn translation_middleware(State(registry): State<TranslationRegistry>,
     let (mut parts, body) = request.into_parts();
     let _ = crate::inference::ParsedJsonBody::take_from(&mut parts.extensions);
 
+    let read_start = tokio::time::Instant::now();
     let body_bytes = match axum::body::to_bytes(body, registry.max_body_size()).await {
         Ok(b) => b,
         Err(e) => {
@@ -37,6 +38,7 @@ pub async fn translation_middleware(State(registry): State<TranslationRegistry>,
             return rejections::refuse(&parts, response, "request_too_large", None, None);
         }
     };
+    crate::inference::latency::PreOnwardsTiming::record_body_read_if_unset(&mut parts.extensions, read_start, read_start.elapsed());
 
     let original_request = body_bytes.clone();
 

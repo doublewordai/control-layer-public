@@ -52,6 +52,7 @@ pub async fn outbound_request_middleware(State(cfg): State<OutboundConfig>, requ
     let stream_usage = path.ends_with("/completions");
     if parts.method != axum::http::Method::POST {
         let _ = crate::inference::ParsedJsonBody::take_from(&mut parts.extensions);
+        let _ = super::latency::PreOnwardsTiming::take_from(&mut parts.extensions);
         let response = next.run(Request::from_parts(parts, body)).await;
         return if force_stream {
             reassemble_stream(response, cfg.timeouts).await
@@ -60,8 +61,11 @@ pub async fn outbound_request_middleware(State(cfg): State<OutboundConfig>, requ
         };
     }
 
+    let fallback_entered_at = tokio::time::Instant::now();
+
     let parsed = crate::inference::ParsedJsonBody::take_from(&mut parts.extensions);
 
+    let read_start = tokio::time::Instant::now();
     let bytes = match axum::body::to_bytes(body, usize::MAX).await {
         Ok(b) => b,
         Err(_) => {
@@ -69,6 +73,7 @@ pub async fn outbound_request_middleware(State(cfg): State<OutboundConfig>, requ
             return super::rejections::refuse(&parts, response, "body_read_failed", None, None);
         }
     };
+    super::latency::PreOnwardsTiming::record_body_read_if_unset(&mut parts.extensions, fallback_entered_at, read_start.elapsed());
 
     let (edited, model) = match parsed {
         Some(mut value) => {
@@ -79,11 +84,25 @@ pub async fn outbound_request_middleware(State(cfg): State<OutboundConfig>, requ
         None => transform(&bytes, force_stream, stream_usage),
     };
     if parts.extensions.get::<onwards::serving::BillingPrices>().is_none()
-        && let Some(prices) = model.and_then(|model| unit_prices(&cfg, &parts, &model))
+        && let Some(prices) = model.as_deref().and_then(|model| unit_prices(&cfg, &parts, model))
     {
         parts.extensions.insert(prices.to_billing());
     }
     let prices = parts.extensions.get::<onwards::serving::BillingPrices>().copied();
+
+    let timing = super::latency::PreOnwardsTiming::take_from(&mut parts.extensions);
+    let metric_model = model.as_deref().and_then(|requested| {
+        parts
+            .extensions
+            .get::<super::rejections::Recorder>()?
+            .configured_metric_model(requested)
+    });
+    if let (Some(metric_model), Some(timing)) = (metric_model, timing) {
+        if let Some(body_read) = timing.body_read {
+            super::latency::record_request_body_read(&metric_model, body_read);
+        }
+        super::latency::record_pre_onwards(&metric_model, timing.entered_at.elapsed());
+    }
 
     let response = match edited {
         Some(edited) => {

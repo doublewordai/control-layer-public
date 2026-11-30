@@ -273,11 +273,22 @@ fn get_or_install_prometheus_handle() -> PrometheusHandle {
                     crate::inference::body_limit::DECODE_SLOT_WAIT_BUCKETS,
                 )
                 .expect("Failed to set custom buckets for dwctl_inference_decode_slot_wait_seconds")
+                .set_buckets_for_metric(
+                    Matcher::Full(crate::inference::latency::PRE_ONWARDS_SECONDS.to_string()),
+                    crate::inference::latency::PRE_ONWARDS_LATENCY_BUCKETS,
+                )
+                .expect("Failed to set custom buckets for dwctl_pre_onwards_seconds")
+                .set_buckets_for_metric(
+                    Matcher::Full(crate::inference::latency::REQUEST_BODY_READ_SECONDS.to_string()),
+                    crate::inference::latency::PRE_ONWARDS_LATENCY_BUCKETS,
+                )
+                .expect("Failed to set custom buckets for dwctl_request_body_read_seconds")
                 .install_recorder()
                 .expect("Failed to install Prometheus recorder");
             initialize_database_error_metrics();
             crate::metrics::describe_cache_info_metrics();
             crate::inference::body_limit::describe_decode_slot_metrics();
+            crate::inference::latency::describe_pre_onwards_metrics();
             crate::api::handlers::files::initialize_upload_rejection_metrics();
             handle
         })

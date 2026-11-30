@@ -46,7 +46,7 @@ pub struct InferenceMiddlewareState<P: PoolProvider + Clone = sqlx_pool_router::
 #[tracing::instrument(skip_all)]
 pub async fn inference_middleware<P: PoolProvider + Clone + Send + Sync + 'static>(
     State(state): State<InferenceMiddlewareState<P>>,
-    req: Request<Body>,
+    mut req: Request<Body>,
     next: Next,
 ) -> Response {
     if req.headers().contains_key("model-override") {
@@ -63,6 +63,8 @@ pub async fn inference_middleware<P: PoolProvider + Clone + Send + Sync + 'stati
         return next.run(req).await;
     }
 
+    let entered_at = super::latency::PreOnwardsTiming::enter(req.extensions_mut());
+
     if let Some(request_id) = req.headers().get("x-fusillade-request-id") {
         if let Some(request_id) = request_id.to_str().ok().and_then(|s| s.parse::<uuid::Uuid>().ok()) {
             tracing::Span::current().set_attribute("doubleword.request_id", request_id.to_string());
@@ -72,6 +74,7 @@ pub async fn inference_middleware<P: PoolProvider + Clone + Send + Sync + 'stati
     }
 
     let (mut parts, body) = req.into_parts();
+    let read_start = tokio::time::Instant::now();
     let body_bytes = match axum::body::to_bytes(body, usize::MAX).await {
         Ok(bytes) => bytes,
         Err(e) => {
@@ -80,6 +83,7 @@ pub async fn inference_middleware<P: PoolProvider + Clone + Send + Sync + 'stati
             return rejections::refuse(&parts, response, "body_read_failed", None, None);
         }
     };
+    super::latency::PreOnwardsTiming::record_body_read_if_unset(&mut parts.extensions, entered_at, read_start.elapsed());
 
     let mut request_value: serde_json::Value = match serde_json::from_slice(&body_bytes) {
         Ok(v) => v,

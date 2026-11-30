@@ -3,7 +3,7 @@
 ## Workflow
 
 If you encounter an issue, or have a feature request, please open an issue on
-[github](https://github.com/doublewordai/control-layer/issues). If you'd like to
+[github](https://github.com/doublewordai/control-layer-public/issues). If you'd like to
 contribute, try to see first if there's an open issue for what you'd like to
 work on. If not, please open one to discuss it before starting work!
 

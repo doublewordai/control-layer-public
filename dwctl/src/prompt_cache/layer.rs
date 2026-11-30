@@ -118,6 +118,7 @@ pub async fn cache_middleware(State(state): State<CacheLayerState>, request: Req
     let arrival = chrono::Utc::now();
 
     let (mut parts, body) = request.into_parts();
+    let read_start = tokio::time::Instant::now();
     let body_bytes = match axum::body::to_bytes(body, state.body_limit).await {
         Ok(b) => b,
         Err(e) => {
@@ -134,6 +135,7 @@ pub async fn cache_middleware(State(state): State<CacheLayerState>, request: Req
             return rejections::refuse(&parts, response, "body_read_failed", None, None);
         }
     };
+    crate::inference::latency::PreOnwardsTiming::record_body_read_if_unset(&mut parts.extensions, read_start, read_start.elapsed());
 
     let mut parsed_body = crate::inference::ParsedJsonBody::take_from(&mut parts.extensions)
         .or_else(|| serde_json::from_slice::<serde_json::Value>(&body_bytes).ok());
