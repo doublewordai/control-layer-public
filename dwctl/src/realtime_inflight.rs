@@ -380,7 +380,7 @@ fn heartbeat_key(scope: &str) -> String {
 impl InflightLimiter for RealtimeInflightLimiter {
     fn try_acquire<'a>(&'a self, account: &'a str, model: &'a str, limit: u32) -> BoxFuture<'a, Option<InflightSlot>> {
         Box::pin(async move {
-            if !self.enforce || account == self.exempt_account {
+            if !self.enforce || account == self.exempt_account || limit == onwards::inflight::UNLIMITED_INFLIGHT {
                 return Some(InflightSlot::new(()));
             }
             let Some(redis) = &self.redis else {

@@ -6,6 +6,7 @@ pub mod api_key_last_used;
 pub mod batch_trace_attributes;
 pub mod cache_classifier;
 pub mod databases;
+pub mod feature_flags;
 pub mod internal_credential;
 pub mod modalities;
 pub mod nvext_billing;

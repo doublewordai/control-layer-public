@@ -260,14 +260,23 @@ impl<T: HttpClient> AppState<T> {
     }
 }
 
-pub fn extract_model_from_request(headers: &HeaderMap, body_bytes: &[u8]) -> Option<String> {
-    const MODEL_OVERRIDE_HEADER: &str = "model-override";
+#[derive(Clone, Debug)]
+pub(crate) struct StrictPreExtracted {
+    pub(crate) model: String,
+    pub(crate) is_stream: Option<bool>,
+}
 
-    match headers.get(MODEL_OVERRIDE_HEADER) {
-        Some(header_value) => {
-            let model_str = header_value.to_str().ok()?;
-            Some(model_str.to_string())
-        }
+pub(crate) fn extract_model_override_header(headers: &HeaderMap) -> Option<Result<String, ()>> {
+    const MODEL_OVERRIDE_HEADER: &str = "model-override";
+    headers
+        .get(MODEL_OVERRIDE_HEADER)
+        .map(|v| v.to_str().map(str::to_string).map_err(|_| ()))
+}
+
+pub fn extract_model_from_request(headers: &HeaderMap, body_bytes: &[u8]) -> Option<String> {
+    match extract_model_override_header(headers) {
+        Some(Ok(model)) => Some(model),
+        Some(Err(())) => None,
         None => {
             let extracted: ExtractedModel = serde_json::from_slice(body_bytes).ok()?;
             Some(extracted.model.into_owned())
@@ -3642,6 +3651,78 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(realtime.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn test_unlimited_account_override_bypasses_inflight_limiter() {
+        use tower::ServiceExt;
+
+        #[derive(Debug)]
+        struct RecordingLimiter {
+            calls: std::sync::Arc<std::sync::Mutex<Vec<(String, String, u32)>>>,
+            inner: inflight::LocalInflightLimiter,
+        }
+        impl inflight::InflightLimiter for RecordingLimiter {
+            fn try_acquire<'a>(
+                &'a self,
+                account: &'a str,
+                model: &'a str,
+                limit: u32,
+            ) -> futures_util::future::BoxFuture<'a, Option<inflight::InflightSlot>> {
+                self.calls
+                    .lock()
+                    .unwrap()
+                    .push((account.to_string(), model.to_string(), limit));
+                self.inner.try_acquire(account, model, limit)
+            }
+        }
+
+        let targets = inflight_limited_targets(inflight::InflightLimits {
+            default: 1,
+            accounts: std::collections::HashMap::from([(
+                "acct-a".to_string(),
+                inflight::UNLIMITED_INFLIGHT,
+            )]),
+        });
+        let mock_client = MockHttpClient::new(StatusCode::OK, r#"{"success": true}"#);
+        let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::<(String, String, u32)>::new()));
+        let limiter = std::sync::Arc::new(RecordingLimiter {
+            calls: calls.clone(),
+            inner: inflight::LocalInflightLimiter::default(),
+        });
+        let router = build_router(
+            AppState::with_client(targets, mock_client.clone()).with_inflight_limiter(limiter),
+        );
+
+        let mut held = Vec::new();
+        for _ in 0..3 {
+            let response = router
+                .clone()
+                .oneshot(limited_chat_request("sk-acct-a"))
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            held.push(response);
+        }
+        assert!(
+            calls.lock().unwrap().is_empty(),
+            "unlimited account must bypass inflight_limiter.try_acquire: {:?}",
+            calls.lock().unwrap()
+        );
+
+        let b1 = router
+            .clone()
+            .oneshot(limited_chat_request("sk-acct-b"))
+            .await
+            .unwrap();
+        assert_eq!(b1.status(), StatusCode::OK);
+        let b2 = router
+            .clone()
+            .oneshot(limited_chat_request("sk-acct-b"))
+            .await
+            .unwrap();
+        assert_eq!(b2.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(calls.lock().unwrap().len(), 2);
     }
 
     #[tokio::test]

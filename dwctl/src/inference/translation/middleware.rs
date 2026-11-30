@@ -27,6 +27,7 @@ pub async fn translation_middleware(State(registry): State<TranslationRegistry>,
     debug!(translator = translator.name(), path = %path, "edge translation: request matched");
 
     let (mut parts, body) = request.into_parts();
+    let _ = crate::inference::ParsedJsonBody::take_from(&mut parts.extensions);
 
     let body_bytes = match axum::body::to_bytes(body, registry.max_body_size()).await {
         Ok(b) => b,

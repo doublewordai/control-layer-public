@@ -37,6 +37,21 @@ impl fmt::Display for ServingClass {
 }
 
 pub fn stamp_default_priority(body: &mut serde_json::Map<String, serde_json::Value>) {
+    let _ = stamp_default_priority_changed(body);
+}
+
+pub(crate) fn stamp_default_priority_changed(
+    body: &mut serde_json::Map<String, serde_json::Value>,
+) -> bool {
+    if body
+        .get(NVEXT_FIELD)
+        .and_then(|v| v.as_object())
+        .and_then(|nvext| nvext.get(NVEXT_AGENT_HINTS_FIELD))
+        .and_then(|v| v.as_object())
+        .is_some_and(|hints| hints.contains_key(PRIORITY_FIELD))
+    {
+        return false;
+    }
     let nvext = body
         .entry(NVEXT_FIELD)
         .or_insert_with(|| serde_json::Value::Object(Default::default()));
@@ -56,6 +71,7 @@ pub fn stamp_default_priority(body: &mut serde_json::Map<String, serde_json::Val
         .expect("agent_hints was just made an object")
         .entry(PRIORITY_FIELD)
         .or_insert_with(|| DEFAULT_PRIORITY.into());
+    true
 }
 
 pub fn scrub_router_targets(nvext: &mut serde_json::Map<String, serde_json::Value>) -> bool {

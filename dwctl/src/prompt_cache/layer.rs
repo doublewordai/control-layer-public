@@ -14,9 +14,7 @@ use http_body_util::BodyExt;
 
 use super::classifier::{Classifier, ClassifyOutcome, ClassifyRequest};
 use super::index::{CacheResult, TierPolicy};
-use super::inject::{
-    Bill, StreamUsage, UpstreamCachedTokens, inject_into_response_nonstreaming, scrub_response_nonstreaming, strip_cache_control,
-};
+use super::inject::{Bill, StreamUsage, UpstreamCachedTokens, inject_into_response_nonstreaming, scrub_response_nonstreaming};
 use super::metrics as cache_metrics;
 use super::parse::{ParseError, validate_markers};
 use super::query::{self, Inject, InvalidBreakpointValue};
@@ -137,7 +135,8 @@ pub async fn cache_middleware(State(state): State<CacheLayerState>, request: Req
         }
     };
 
-    let mut parsed_body = serde_json::from_slice::<serde_json::Value>(&body_bytes).ok();
+    let mut parsed_body = crate::inference::ParsedJsonBody::take_from(&mut parts.extensions)
+        .or_else(|| serde_json::from_slice::<serde_json::Value>(&body_bytes).ok());
 
     let mut body_bytes = body_bytes;
     let chat_route = !path_is_plain_completions(parts.uri.path());
@@ -219,7 +218,7 @@ pub async fn cache_middleware(State(state): State<CacheLayerState>, request: Req
 
     let classify_handle = virtual_model.zip(alias).map(|(requested, model)| {
         let classifier = state.classifier.clone();
-        let body = body_bytes.to_vec();
+        let body = body_bytes.clone();
         tokio::spawn(async move {
             classifier
                 .classify(ClassifyRequest {
@@ -235,7 +234,18 @@ pub async fn cache_middleware(State(state): State<CacheLayerState>, request: Req
     });
     let mut classify = AbortOnDrop(classify_handle);
 
-    let (stripped, had_markers) = strip_cache_control(&body_bytes, state.classifier.telemetry_policy());
+    let (stripped, had_markers) = match parsed_body.as_mut() {
+        Some(json) => {
+            let (changed, had_markers) = super::inject::strip_cache_control_value(json, state.classifier.telemetry_policy());
+            let rewritten = if changed {
+                serde_json::to_vec(json).ok().map(bytes::Bytes::from)
+            } else {
+                None
+            };
+            (rewritten, had_markers)
+        }
+        None => (None, false),
+    };
     cache_metrics::record_marker_request(had_markers);
     let read_source = match (had_markers, chat_route) {
         (false, _) => Some(CacheReadSource::Engine),
@@ -244,6 +254,9 @@ pub async fn cache_middleware(State(state): State<CacheLayerState>, request: Req
     };
     if let Some(source) = read_source {
         parts.extensions.insert(source);
+    }
+    if let Some(json) = parsed_body {
+        crate::inference::ParsedJsonBody::insert_into(&mut parts.extensions, json);
     }
     let forward = stripped.unwrap_or(body_bytes);
     parts.headers.remove(header::TRANSFER_ENCODING);

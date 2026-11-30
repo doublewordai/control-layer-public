@@ -105,11 +105,8 @@ fn strip_block_marker(value: &mut Value, rewrote: &mut bool, had_marker: &mut bo
     }
 }
 
-pub fn strip_cache_control(body: &[u8], telemetry: &TelemetryPolicy) -> (Option<Bytes>, bool) {
-    let Ok(mut json) = serde_json::from_slice::<Value>(body) else {
-        return (None, false);
-    };
-    let (rewrote, had_markers) = remove_cache_control(&mut json, telemetry);
+pub fn strip_cache_control_value(json: &mut Value, telemetry: &TelemetryPolicy) -> (bool, bool) {
+    let (rewrote, had_markers) = remove_cache_control(json, telemetry);
 
     let mut usage_set = false;
     if let Some(obj) = json.as_object_mut() {
@@ -129,7 +126,15 @@ pub fn strip_cache_control(body: &[u8], telemetry: &TelemetryPolicy) -> (Option<
         }
     }
 
-    let body = if rewrote || usage_set {
+    (rewrote || usage_set, had_markers)
+}
+
+pub fn strip_cache_control(body: &[u8], telemetry: &TelemetryPolicy) -> (Option<Bytes>, bool) {
+    let Ok(mut json) = serde_json::from_slice::<Value>(body) else {
+        return (None, false);
+    };
+    let (changed, had_markers) = strip_cache_control_value(&mut json, telemetry);
+    let body = if changed {
         serde_json::to_vec(&json).ok().map(Bytes::from)
     } else {
         None

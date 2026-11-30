@@ -62,6 +62,7 @@ pub enum Resource {
     System,
     Organizations,
     Connections,
+    FeatureFlags,
     Monitoring,
     ApiSpec,
     ModelCatalogue,

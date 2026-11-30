@@ -50,9 +50,14 @@ pub async fn image_normalizer_middleware(
         return next.run(request).await;
     }
 
-    let body_bytes = match axum::body::to_bytes(std::mem::take(request.body_mut()), usize::MAX).await {
-        Ok(b) => b,
-        Err(e) => {
+    let mode = Mode::AllAndTokens;
+
+    let mut body_value: Value = if let Some(parsed) = crate::inference::ParsedJsonBody::take_from(request.extensions_mut()) {
+        if !walker::has_inputs(&parsed, mode) {
+            crate::inference::ParsedJsonBody::insert_into(request.extensions_mut(), parsed);
+            return next.run(request).await;
+        }
+        if let Err(e) = axum::body::to_bytes(std::mem::take(request.body_mut()), usize::MAX).await {
             warn!(error = %e, "Failed to read request body in image_normalizer middleware");
             let body = serde_json::json!({
                 "error": {
@@ -64,22 +69,46 @@ pub async fn image_normalizer_middleware(
             let response = (StatusCode::BAD_REQUEST, axum::Json(body)).into_response();
             return rejections::refuse(&request, response, "body_read_failed", None, None);
         }
-    };
+        parsed
+    } else {
+        let body_bytes = match axum::body::to_bytes(std::mem::take(request.body_mut()), usize::MAX).await {
+            Ok(b) => b,
+            Err(e) => {
+                warn!(error = %e, "Failed to read request body in image_normalizer middleware");
+                let body = serde_json::json!({
+                    "error": {
+                        "message": format!("failed to read request body: {e}"),
+                        "type": "invalid_request_error",
+                        "code": "body_read_failed",
+                    }
+                });
+                let response = (StatusCode::BAD_REQUEST, axum::Json(body)).into_response();
+                return rejections::refuse(&request, response, "body_read_failed", None, None);
+            }
+        };
 
-    let mut body_value: Value = match serde_json::from_slice(&body_bytes) {
-        Ok(v) => v,
-        Err(_) => {
+        let may_have_image_url =
+            body_bytes.windows(9).any(|w| w == b"image_url") || body_bytes.windows(4).any(|w| w.eq_ignore_ascii_case(b"\\u00"));
+        if !may_have_image_url {
             *request.body_mut() = Body::from(body_bytes);
             return next.run(request).await;
         }
+
+        let parsed: Value = match serde_json::from_slice(&body_bytes) {
+            Ok(v) => v,
+            Err(_) => {
+                *request.body_mut() = Body::from(body_bytes);
+                return next.run(request).await;
+            }
+        };
+
+        if !walker::has_inputs(&parsed, mode) {
+            crate::inference::ParsedJsonBody::insert_into(request.extensions_mut(), parsed);
+            *request.body_mut() = Body::from(body_bytes);
+            return next.run(request).await;
+        }
+        parsed
     };
-
-    let mode = Mode::AllAndTokens;
-
-    if !walker::has_inputs(&body_value, mode) {
-        *request.body_mut() = Body::from(body_bytes);
-        return next.run(request).await;
-    }
 
     let presented_key =
         crate::auth::internal_credential::presented_key_hash(request.extensions(), extract_bearer_token(&request).as_deref());
@@ -212,6 +241,7 @@ pub async fn image_normalizer_middleware(
         len.to_string().parse().expect("digit string is a valid header value"),
     );
     *request.body_mut() = Body::from(new_bytes);
+    crate::inference::ParsedJsonBody::insert_into(request.extensions_mut(), body_value);
 
     next.run(request).await
 }
@@ -1212,5 +1242,53 @@ mod tests {
         for (err, expected) in cases {
             assert_eq!(normalize_error_response(err).status(), expected);
         }
+    }
+
+    #[tokio::test]
+    async fn reuses_parsed_json_body_and_preserves_extension_for_text_only() {
+        let inner = post(|req: Request<Body>| async move {
+            let has_parsed = req.extensions().get::<crate::inference::ParsedJsonBody>().is_some();
+            let bytes = to_bytes(req.into_body(), usize::MAX).await.unwrap();
+            let body: Value = serde_json::from_slice(&bytes).unwrap();
+            axum::Json(json!({ "has_parsed": has_parsed, "body": body }))
+        });
+        let router = Router::new()
+            .route("/chat/completions", inner)
+            .layer(middleware::from_fn_with_state(state_for_tests(), image_normalizer_middleware));
+
+        let payload = json!({ "model": "vision", "messages": [{ "role": "user", "content": "hi" }] });
+        let mut req = Request::builder()
+            .method(Method::POST)
+            .uri("/chat/completions")
+            .header("content-type", "application/json")
+            .body(Body::from(serde_json::to_vec(&payload).unwrap()))
+            .unwrap();
+        crate::inference::ParsedJsonBody::insert_into(req.extensions_mut(), payload.clone());
+
+        let resp = router.oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let out: Value = serde_json::from_slice(&to_bytes(resp.into_body(), usize::MAX).await.unwrap()).unwrap();
+        assert_eq!(out["has_parsed"], true);
+        assert_eq!(out["body"], payload);
+    }
+
+    #[tokio::test]
+    async fn raw_bytes_fast_path_falls_back_on_unicode_escaped_image_url_key() {
+        let router = build_router(state_for_tests());
+        let raw = r#"{"model":"vision","messages":[{"role":"user","content":[{"type":"image_url","\u0069mage_url":{"url":"http://169.254.169.254/latest/meta-data/"}}]}]}"#;
+        let resp = router
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/chat/completions")
+                    .header("content-type", "application/json")
+                    .body(Body::from(raw))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+        let body: Value = serde_json::from_slice(&to_bytes(resp.into_body(), usize::MAX).await.unwrap()).unwrap();
+        assert_eq!(body["error"]["code"], "image_url_rejected");
     }
 }

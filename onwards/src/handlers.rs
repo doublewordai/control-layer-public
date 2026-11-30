@@ -359,6 +359,11 @@ pub async fn target_message_handler<T: HttpClient>(
             Err(_) => return Err(OnwardsErrorResponse::payload_too_large(state.body_limit)),
         };
 
+    let mut body_json: Option<serde_json::Value> = None;
+    let strict_meta = req.extensions_mut().remove::<crate::StrictPreExtracted>();
+    let strict_pre_model = strict_meta.as_ref().map(|meta| meta.model.clone());
+    let strict_pre_stream = strict_meta.as_ref().and_then(|meta| meta.is_stream);
+
     trace!(
         method = %req.method(),
         uri = %req.uri(),
@@ -366,7 +371,35 @@ pub async fn target_message_handler<T: HttpClient>(
         "Incoming request"
     );
 
-    let model_name = match crate::extract_model_from_request(req.headers(), &body_bytes) {
+    let canonical_request_path = req.uri().path().to_string();
+
+    let model_override = crate::extract_model_override_header(req.headers());
+    let model_name = match model_override {
+        Some(Ok(model)) => Some(model),
+        Some(Err(())) => None,
+        None => {
+            if let Some(ref model) = strict_pre_model {
+                Some(model.clone())
+            } else if !body_bytes.is_empty()
+                && crate::reasoning::uses_reasoning_contract(&canonical_request_path)
+            {
+                match serde_json::from_slice::<serde_json::Value>(&body_bytes) {
+                    Ok(value) => {
+                        let extracted = value
+                            .get("model")
+                            .and_then(|v| v.as_str())
+                            .map(str::to_string);
+                        body_json = Some(value);
+                        extracted
+                    }
+                    Err(_) => None,
+                }
+            } else {
+                crate::extract_model_from_request(req.headers(), &body_bytes)
+            }
+        }
+    };
+    let model_name = match model_name {
         Some(model) => model,
         None => {
             record_response_status(400);
@@ -392,8 +425,6 @@ pub async fn target_message_handler<T: HttpClient>(
             .map(|entry| entry.key().clone())
             .collect::<Vec<_>>()
     );
-
-    let canonical_request_path = req.uri().path().to_string();
 
     let request_class = RequestClass::from_path(&canonical_request_path);
     let (mut resolved_pool_name, mut pool, mut alias_serving, alias_inflight, alias_batch_inflight, metric_model, metric_class) = match state.targets.targets.get(&model_name) {
@@ -557,18 +588,22 @@ pub async fn target_message_handler<T: HttpClient>(
         .is_some_and(|header| req.headers().contains_key(header));
     let traffic = if is_realtime { "realtime" } else { "dispatched" };
 
-    let body_json = if !body_bytes.is_empty()
+    if body_json.is_none()
+        && !body_bytes.is_empty()
         && crate::reasoning::uses_reasoning_contract(&canonical_request_path)
     {
-        Some(serde_json::from_slice::<serde_json::Value>(&body_bytes).map_err(|_| {
-            OnwardsErrorResponse::bad_request("Request body must be valid JSON.", None)
-        })?)
-    } else {
-        None
-    };
+        body_json = Some(
+            serde_json::from_slice::<serde_json::Value>(&body_bytes).map_err(|_| {
+                OnwardsErrorResponse::bad_request("Request body must be valid JSON.", None)
+            })?,
+        );
+    }
 
     let flagged_params = match body_json.as_ref() {
-        Some(body) if state.targets.strict_mode => {
+        Some(body)
+            if state.targets.strict_mode
+                && crate::reasoning::uses_reasoning_contract(&canonical_request_path) =>
+        {
             crate::unsupported_params::request_params(&canonical_request_path, body)
         }
         _ => Vec::new(),
@@ -620,16 +655,19 @@ pub async fn target_message_handler<T: HttpClient>(
         .get::<crate::reasoning::CanonicalReasoningRequest>()
     {
         Some(reasoning.clone())
-    } else if let Some(body) = body_json.as_ref() {
+    } else if let Some(body) = body_json
+        .as_ref()
+        .filter(|_| crate::reasoning::uses_reasoning_contract(&canonical_request_path))
+    {
         crate::reasoning::parse_reasoning_request(
             &canonical_request_path,
             body,
             state.targets.strict_mode,
-        ).map_err(|error| OnwardsErrorResponse::reasoning(&error))?
+        )
+        .map_err(|error| OnwardsErrorResponse::reasoning(&error))?
     } else {
         None
     };
-    drop(body_json);
 
     if let Some(reasoning) = canonical_reasoning.as_ref() {
         for provider in pool.providers() {
@@ -656,18 +694,22 @@ pub async fn target_message_handler<T: HttpClient>(
         return Err(OnwardsErrorResponse::no_capacity());
     }
 
-    let mut inflight_slot = match (is_realtime, alias_inflight.as_deref(), account_id.as_deref()) {
-        (true, Some(limits), Some(account)) => {
-            let limit = limits.for_account(account);
+    let realtime_inflight_check =
+        match (is_realtime, alias_inflight.as_deref(), account_id.as_deref()) {
+            (true, Some(limits), Some(account)) => Some((account, limits.for_account(account))),
+            _ => None,
+        };
+
+    let will_await_realtime_limiter = matches!(realtime_inflight_check, Some((_, Some(_))));
+    let will_await_batch_limiter =
+        !is_realtime && state.batch_inflight_enforce && alias_batch_inflight.is_some();
+    if will_await_realtime_limiter || will_await_batch_limiter {
+        body_json = None;
+    }
+
+    let mut inflight_slot = match realtime_inflight_check {
+        Some((account, limit_opt)) => {
             let account_name = account_name.unwrap_or_default();
-            metrics::gauge!(
-                "onwards_inflight_account_limit",
-                "model" => metric_model.clone(),
-                "serving_class" => metric_class.clone(),
-                "account" => account.to_string(),
-                "account_name" => account_name.clone(),
-            )
-            .set(f64::from(limit));
             metrics::counter!(
                 "onwards_inflight_limit_checks_total",
                 "model" => metric_model.clone(),
@@ -676,31 +718,44 @@ pub async fn target_message_handler<T: HttpClient>(
                 "account_name" => account_name.clone(),
             )
             .increment(1);
-            match state
-                .inflight_limiter
-                .try_acquire(account, &model_name, limit)
-                .await
-            {
-                Some(slot) => Some(slot),
-                None => {
-                    debug!(
-                        "In-flight limit of {} reached for account {} on model {}",
-                        limit, account, model_name
-                    );
-                    metrics::counter!(
-                        "onwards_inflight_limit_refusals_total",
+            match limit_opt {
+                Some(limit) => {
+                    metrics::gauge!(
+                        "onwards_inflight_account_limit",
                         "model" => metric_model.clone(),
                         "serving_class" => metric_class.clone(),
                         "account" => account.to_string(),
-                        "account_name" => account_name,
+                        "account_name" => account_name.clone(),
                     )
-                    .increment(1);
-                    record_response_status(429);
-                    return Err(OnwardsErrorResponse::inflight_limited(&model_name, limit));
+                    .set(f64::from(limit));
+                    match state
+                        .inflight_limiter
+                        .try_acquire(account, &model_name, limit)
+                        .await
+                    {
+                        Some(slot) => Some(slot),
+                        None => {
+                            debug!(
+                                "In-flight limit of {} reached for account {} on model {}",
+                                limit, account, model_name
+                            );
+                            metrics::counter!(
+                                "onwards_inflight_limit_refusals_total",
+                                "model" => metric_model.clone(),
+                                "serving_class" => metric_class.clone(),
+                                "account" => account.to_string(),
+                                "account_name" => account_name,
+                            )
+                            .increment(1);
+                            record_response_status(429);
+                            return Err(OnwardsErrorResponse::inflight_limited(&model_name, limit));
+                        }
+                    }
                 }
+                None => None,
             }
         }
-        _ => None,
+        None => None,
     };
 
     let mut batch_inflight_slot = if !is_realtime
@@ -850,6 +905,17 @@ pub async fn target_message_handler<T: HttpClient>(
         pool.fallback_max_attempts().min(eligible_member_count)
     };
 
+    let mut cached_is_streaming: Option<bool> = strict_pre_stream.or_else(|| {
+        body_json.as_ref().map(|v| {
+            v.get("stream")
+                .and_then(|s| s.as_bool())
+                .unwrap_or(false)
+        })
+    });
+    let mut is_streaming_request = || -> bool {
+        *cached_is_streaming.get_or_insert_with(|| requests_stream(&body_bytes))
+    };
+
     let first_token_timeout = pool
         .fallback()
         .filter(|f| f.enabled)
@@ -859,7 +925,10 @@ pub async fn target_message_handler<T: HttpClient>(
                 .or(state.first_token_timeout)
         })
         .filter(|timeout| {
-            !timeout.is_zero() && eligible_member_count > 1 && is_realtime && requests_stream(&body_bytes)
+            !timeout.is_zero()
+                && eligible_member_count > 1
+                && is_realtime
+                && is_streaming_request()
         });
     let realtime_failover_attempts = if pool.fallback().is_some_and(|f| f.with_replacement) {
         pool_max_attempts
@@ -879,17 +948,18 @@ pub async fn target_message_handler<T: HttpClient>(
 
     let aimd_eligible = pool.aimd_enabled()
         && state.targets.strict_mode
-        && requests_stream(&body_bytes)
-        && is_realtime;
+        && is_realtime
+        && is_streaming_request();
     let conversation = if pool.affinity_enabled() && is_realtime {
-        serde_json::from_slice::<serde_json::Value>(&body_bytes)
-            .ok()
-            .and_then(|body| {
-                let header = original_headers
-                    .get(affinity::SESSION_HEADER)
-                    .and_then(|v| v.to_str().ok());
-                affinity::conversation_key(header, &body)
-            })
+        if body_json.is_none() && !body_bytes.is_empty() {
+            body_json = serde_json::from_slice::<serde_json::Value>(&body_bytes).ok();
+        }
+        body_json.as_ref().and_then(|body| {
+            let header = original_headers
+                .get(affinity::SESSION_HEADER)
+                .and_then(|v| v.to_str().ok());
+            affinity::conversation_key(header, body)
+        })
     } else {
         None
     };
@@ -939,6 +1009,8 @@ pub async fn target_message_handler<T: HttpClient>(
 
         let mut attempt_upstream_status: Option<u16> = None;
 
+        let initial_attempt_json = body_json.take();
+
         let action = async {
 
         if let Some(ref limiter) = target.limiter
@@ -957,105 +1029,132 @@ pub async fn target_message_handler<T: HttpClient>(
         let response_headers = target.response_headers.clone();
 
         let mut attempt_body = body_bytes.clone();
+        let mut attempt_json = initial_attempt_json;
+        let mut mutated = false;
 
         let scheduling_fields_refused =
             resolved_pool_name.is_some() && !target.accepts_scheduling_priority;
-        if scheduling_fields_refused
-            && (attempt_body.windows(10).any(|w| w == b"\"priority\"")
-                || attempt_body.windows(7).any(|w| w == b"\"nvext\""))
-            && let Ok(mut parsed) = serde_json::from_slice::<serde_json::Value>(&attempt_body)
-            && let Some(obj) = parsed.as_object_mut()
-        {
-            let removed = [obj.shift_remove("priority"), obj.shift_remove("nvext")];
-            if removed.iter().any(Option::is_some)
-                && let Ok(stripped) = serde_json::to_vec(&parsed)
-            {
-                debug!("Stripped scheduling fields for a pool member that does not accept them");
-                attempt_body = stripped.into();
+        if scheduling_fields_refused && !attempt_body.is_empty() {
+            let may_have_scheduling = match attempt_json.as_ref() {
+                Some(parsed) => parsed.as_object().is_some_and(|obj| {
+                    obj.contains_key("priority") || obj.contains_key("nvext")
+                }),
+                None => {
+                    attempt_body.windows(10).any(|w| w == b"\"priority\"")
+                        || attempt_body.windows(7).any(|w| w == b"\"nvext\"")
+                }
+            };
+            if may_have_scheduling {
+                if attempt_json.is_none() {
+                    attempt_json = serde_json::from_slice::<serde_json::Value>(&attempt_body).ok();
+                }
+                if let Some(obj) = attempt_json.as_mut().and_then(|v| v.as_object_mut()) {
+                    let removed = [obj.shift_remove("priority"), obj.shift_remove("nvext")];
+                    if removed.iter().any(Option::is_some) {
+                        debug!(
+                            "Stripped scheduling fields for a pool member that does not accept them"
+                        );
+                        mutated = true;
+                    }
+                }
             }
         }
 
         if let Some(ref rewrite) = target.onwards_model
             && !attempt_body.is_empty()
         {
-            debug!("Rewriting model key to: {}", rewrite);
-            let error = OnwardsErrorResponse::bad_request(
-                "Could not parse onwards model from request. 'model' parameter must be supplied in either the body or in the Model-Override header.",
-                Some("model"),
-            );
-            let mut body_serialized: serde_json::Value = match serde_json::from_slice(&attempt_body)
-            {
-                Ok(value) => value,
-                Err(_) => return LoopAction::Done(Err(error.clone())),
-            };
-            let entry = match body_serialized.as_object_mut() {
-                Some(obj) => obj.entry("model"),
-                None => return LoopAction::Done(Err(error.clone())),
-            };
-            match entry {
-                Entry::Occupied(mut entry) => {
-                    entry.insert(serde_json::Value::String(rewrite.clone()));
+            let strict_already_matches = attempt_json.is_none()
+                && strict_pre_model.as_deref() == Some(rewrite.as_str());
+            if !strict_already_matches {
+                let error = OnwardsErrorResponse::bad_request(
+                    "Could not parse onwards model from request. 'model' parameter must be supplied in either the body or in the Model-Override header.",
+                    Some("model"),
+                );
+                if attempt_json.is_none() {
+                    match serde_json::from_slice::<serde_json::Value>(&attempt_body) {
+                        Ok(value) => attempt_json = Some(value),
+                        Err(_) => return LoopAction::Done(Err(error.clone())),
+                    }
                 }
-                Entry::Vacant(_entry) => {
-                    return LoopAction::Done(Err(error.clone()));
+                let entry = match attempt_json.as_mut().and_then(|v| v.as_object_mut()) {
+                    Some(obj) => obj.entry("model"),
+                    None => return LoopAction::Done(Err(error.clone())),
+                };
+                match entry {
+                    Entry::Occupied(mut entry) => {
+                        if entry.get().as_str() != Some(rewrite.as_str()) {
+                            debug!("Rewriting model key to: {}", rewrite);
+                            entry.insert(serde_json::Value::String(rewrite.clone()));
+                            mutated = true;
+                        }
+                    }
+                    Entry::Vacant(_entry) => {
+                        return LoopAction::Done(Err(error.clone()));
+                    }
                 }
             }
-            attempt_body = match serde_json::to_vec(&body_serialized) {
-                Ok(bytes) => axum::body::Bytes::from(bytes),
-                Err(_) => return LoopAction::Done(Err(OnwardsErrorResponse::internal())),
-            };
         }
 
         if canonical_reasoning.is_some()
             && let Some(reasoning_translation) = target.reasoning_translation.as_ref()
             && !attempt_body.is_empty()
         {
-            let mut body: serde_json::Value = match serde_json::from_slice(&attempt_body) {
-                Ok(body) => body,
-                Err(_) => {
-                    return LoopAction::Done(Err(OnwardsErrorResponse::bad_request(
-                        "Request body must be valid JSON.",
-                        None,
-                    )))
+            if attempt_json.is_none() {
+                match serde_json::from_slice::<serde_json::Value>(&attempt_body) {
+                    Ok(body) => attempt_json = Some(body),
+                    Err(_) => {
+                        return LoopAction::Done(Err(OnwardsErrorResponse::bad_request(
+                            "Request body must be valid JSON.",
+                            None,
+                        )));
+                    }
                 }
-            };
-            if let Some(reasoning) = canonical_reasoning.as_ref()
-                && let Err(error) = reasoning_translation.apply_request(
-                    &canonical_request_path,
-                    reasoning,
-                    &mut body,
-                )
-            {
-                return LoopAction::Done(Err(OnwardsErrorResponse::reasoning(&error)));
             }
-            attempt_body = match serde_json::to_vec(&body) {
-                Ok(bytes) => axum::body::Bytes::from(bytes),
-                Err(_) => return LoopAction::Done(Err(OnwardsErrorResponse::internal())),
-            };
+            if let (Some(reasoning), Some(body)) =
+                (canonical_reasoning.as_ref(), attempt_json.as_mut())
+            {
+                if let Err(error) =
+                    reasoning_translation.apply_request(&canonical_request_path, reasoning, body)
+                {
+                    return LoopAction::Done(Err(OnwardsErrorResponse::reasoning(&error)));
+                }
+                mutated = true;
+            }
         }
 
         let stamp_scheduling = !scheduling_fields_refused;
         if target.kind == ProviderKind::Dynamo
             && (stamp_scheduling || billing_prices.is_some())
             && !attempt_body.is_empty()
-            && let Ok(mut body) = serde_json::from_slice::<serde_json::Value>(&attempt_body)
-            && let Some(object) = body.as_object_mut()
         {
-            if stamp_scheduling {
-                serving_resolution.hints.stamp(object);
-                if !serving_resolution.hints.is_empty() {
-                    tracing::Span::current().record("onwards.hints_sent", true);
+            if attempt_json.is_none() {
+                attempt_json = serde_json::from_slice::<serde_json::Value>(&attempt_body).ok();
+            }
+            if let Some(object) = attempt_json.as_mut().and_then(|v| v.as_object_mut()) {
+                if stamp_scheduling {
+                    if !serving_resolution.hints.is_empty() {
+                        serving_resolution.hints.stamp(object);
+                        tracing::Span::current().record("onwards.hints_sent", true);
+                        mutated = true;
+                    }
+                    if serving::stamp_default_priority_changed(object) {
+                        mutated = true;
+                    }
                 }
-                serving::stamp_default_priority(object);
+                if let Some(prices) = billing_prices {
+                    prices.stamp(object);
+                    mutated = true;
+                }
             }
-            if let Some(prices) = billing_prices {
-                prices.stamp(object);
-            }
-            attempt_body = match serde_json::to_vec(&body) {
+        }
+
+        if mutated && let Some(ref body) = attempt_json {
+            attempt_body = match serde_json::to_vec(body) {
                 Ok(bytes) => axum::body::Bytes::from(bytes),
                 Err(_) => return LoopAction::Done(Err(OnwardsErrorResponse::internal())),
             };
         }
+        drop(attempt_json);
 
         let request_path = path_and_query.strip_prefix('/').unwrap_or(&path_and_query);
         let target_path = target.url.path().trim_end_matches('/');

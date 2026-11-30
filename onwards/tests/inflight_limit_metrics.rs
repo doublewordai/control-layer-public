@@ -169,3 +169,86 @@ async fn inflight_series_carry_the_account_name_and_the_account_limit() {
     );
     assert_eq!(value("onwards_inflight_account_limit", &globex), Some(3.0));
 }
+
+#[tokio::test]
+async fn unlimited_account_increments_checks_counter_without_setting_limit_gauge() {
+    let model = "inflight-unlimited-metrics-model";
+    LazyLock::force(&METRICS);
+    let targets = Targets::from_config(
+        serde_json::from_value(json!({
+            "auth": {
+                "global_keys": [],
+                "key_definitions": {
+                    "openrouter_key": {
+                        "key": "sk-openrouter-1",
+                        "labels": { "account": "openrouter", "account_name": "OpenRouter" }
+                    },
+                    "acme_key": {
+                        "key": "sk-acme-u1",
+                        "labels": { "account": "acme", "account_name": "acme.example" }
+                    }
+                }
+            },
+            "targets": {
+                model: {
+                    "inflight_limit": 1,
+                    "account_inflight_limits": {
+                        "openrouter": onwards::inflight::UNLIMITED_INFLIGHT
+                    },
+                    "providers": [{ "url": "https://upstream.example.com/v1/" }]
+                }
+            }
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let router = build_router(AppState::with_client(
+        targets,
+        MockHttpClient::new(StatusCode::OK, COMPLETION),
+    ));
+
+    let openrouter = [
+        ("model", model),
+        ("account", "openrouter"),
+        ("account_name", "OpenRouter"),
+    ];
+    let acme = [
+        ("model", model),
+        ("account", "acme"),
+        ("account_name", "acme.example"),
+    ];
+
+    let r1 = router
+        .clone()
+        .oneshot(chat(model, "sk-openrouter-1"))
+        .await
+        .unwrap();
+    let r2 = router
+        .clone()
+        .oneshot(chat(model, "sk-openrouter-1"))
+        .await
+        .unwrap();
+    assert_eq!(r1.status(), StatusCode::OK);
+    assert_eq!(r2.status(), StatusCode::OK);
+    assert_eq!(
+        value("onwards_inflight_limit_checks_total", &openrouter),
+        Some(2.0)
+    );
+    assert_eq!(
+        value("onwards_inflight_limit_refusals_total", &openrouter),
+        None
+    );
+    assert_eq!(value("onwards_inflight_account_limit", &openrouter), None);
+
+    let r3 = router
+        .clone()
+        .oneshot(chat(model, "sk-acme-u1"))
+        .await
+        .unwrap();
+    assert_eq!(r3.status(), StatusCode::OK);
+    assert_eq!(
+        value("onwards_inflight_limit_checks_total", &acme),
+        Some(1.0)
+    );
+    assert_eq!(value("onwards_inflight_account_limit", &acme), Some(1.0));
+}

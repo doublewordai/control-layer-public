@@ -62,6 +62,9 @@ pub mod resource {
     #[derive(Default)]
     pub struct Connections;
 
+    #[derive(Default)]
+    pub struct FeatureFlags;
+
     impl From<Users> for Resource {
         fn from(_: Users) -> Resource {
             Resource::Users
@@ -155,6 +158,12 @@ pub mod resource {
     impl From<Connections> for Resource {
         fn from(_: Connections) -> Resource {
             Resource::Connections
+        }
+    }
+
+    impl From<FeatureFlags> for Resource {
+        fn from(_: FeatureFlags) -> Resource {
+            Resource::FeatureFlags
         }
     }
 

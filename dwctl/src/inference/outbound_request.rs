@@ -51,6 +51,7 @@ pub async fn outbound_request_middleware(State(cfg): State<OutboundConfig>, requ
     let path = parts.uri.path();
     let stream_usage = path.ends_with("/completions");
     if parts.method != axum::http::Method::POST {
+        let _ = crate::inference::ParsedJsonBody::take_from(&mut parts.extensions);
         let response = next.run(Request::from_parts(parts, body)).await;
         return if force_stream {
             reassemble_stream(response, cfg.timeouts).await
@@ -58,6 +59,8 @@ pub async fn outbound_request_middleware(State(cfg): State<OutboundConfig>, requ
             response
         };
     }
+
+    let parsed = crate::inference::ParsedJsonBody::take_from(&mut parts.extensions);
 
     let bytes = match axum::body::to_bytes(body, usize::MAX).await {
         Ok(b) => b,
@@ -67,7 +70,14 @@ pub async fn outbound_request_middleware(State(cfg): State<OutboundConfig>, requ
         }
     };
 
-    let (edited, model) = transform(&bytes, force_stream, stream_usage);
+    let (edited, model) = match parsed {
+        Some(mut value) => {
+            let result = transform_value(&mut value, force_stream, stream_usage);
+            drop(value);
+            result
+        }
+        None => transform(&bytes, force_stream, stream_usage),
+    };
     if parts.extensions.get::<onwards::serving::BillingPrices>().is_none()
         && let Some(prices) = model.and_then(|model| unit_prices(&cfg, &parts, &model))
     {
@@ -117,6 +127,10 @@ fn transform(bytes: &Bytes, force_stream: bool, stream_usage: bool) -> (Option<V
     let Some(mut value) = serde_json::from_slice::<Value>(bytes).ok() else {
         return (None, None);
     };
+    transform_value(&mut value, force_stream, stream_usage)
+}
+
+fn transform_value(value: &mut Value, force_stream: bool, stream_usage: bool) -> (Option<Vec<u8>>, Option<String>) {
     let Some(obj) = value.as_object_mut() else {
         return (None, None);
     };
@@ -147,7 +161,7 @@ fn transform(bytes: &Bytes, force_stream: bool, stream_usage: bool) -> (Option<V
         }
     }
 
-    let edited = if changed { serde_json::to_vec(&value).ok() } else { None };
+    let edited = if changed { serde_json::to_vec(value).ok() } else { None };
     (edited, model)
 }
 
@@ -748,5 +762,38 @@ mod tests {
     async fn marked_responses_traffic_is_reassembled() {
         let ct = content_type_through_the_edge("/ai/v1/responses", &[(STREAM_MARKER_HEADER, "1")]).await;
         assert!(ct.starts_with("application/json"), "expected an assembled body, got {ct:?}");
+    }
+
+    #[tokio::test]
+    async fn drops_parsed_json_body_before_forwarding() {
+        use axum::{Router, routing::post};
+        use tower::ServiceExt;
+
+        let inner = |request: Request| async move {
+            let still_present = request.extensions().get::<crate::inference::ParsedJsonBody>().is_some();
+            let body = axum::body::to_bytes(request.into_body(), usize::MAX).await.unwrap();
+            axum::Json(serde_json::json!({
+                "parsed_extension_present": still_present,
+                "body": serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
+            }))
+        };
+        let app = Router::new()
+            .route("/chat/completions", post(inner))
+            .layer(axum::middleware::from_fn_with_state(config(), outbound_request_middleware));
+
+        let payload = serde_json::json!({"model": "m", "messages": [], "stream": true});
+        let mut req = Request::builder()
+            .method(axum::http::Method::POST)
+            .uri("/chat/completions")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(serde_json::to_vec(&payload).unwrap()))
+            .unwrap();
+        crate::inference::ParsedJsonBody::insert_into(req.extensions_mut(), payload);
+
+        let resp = app.oneshot(req).await.unwrap();
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        let out: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(out["parsed_extension_present"], false);
+        assert_eq!(out["body"]["stream_options"]["include_usage"], true);
     }
 }

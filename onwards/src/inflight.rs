@@ -9,6 +9,8 @@ use futures_util::future::BoxFuture;
 
 pub const BATCH_INFLIGHT_SCOPE: &str = "__batch__";
 
+pub const UNLIMITED_INFLIGHT: u32 = i32::MAX as u32;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InflightLimits {
     pub default: u32,
@@ -16,8 +18,9 @@ pub struct InflightLimits {
 }
 
 impl InflightLimits {
-    pub fn for_account(&self, account: &str) -> u32 {
-        self.accounts.get(account).copied().unwrap_or(self.default)
+    pub fn for_account(&self, account: &str) -> Option<u32> {
+        let limit = self.accounts.get(account).copied().unwrap_or(self.default);
+        (limit != UNLIMITED_INFLIGHT).then_some(limit)
     }
 }
 
@@ -63,6 +66,9 @@ impl Drop for LocalSlot {
 
 impl LocalInflightLimiter {
     pub fn acquire(&self, account: &str, model: &str, limit: u32) -> Option<InflightSlot> {
+        if limit == UNLIMITED_INFLIGHT {
+            return Some(InflightSlot::new(()));
+        }
         let count = self
             .counts
             .entry((account.to_owned(), model.to_owned()))
@@ -137,9 +143,13 @@ mod tests {
     fn account_override_replaces_the_default() {
         let limits = InflightLimits {
             default: 10,
-            accounts: HashMap::from([("big".to_string(), 50)]),
+            accounts: HashMap::from([
+                ("big".to_string(), 50),
+                ("unbounded".to_string(), UNLIMITED_INFLIGHT),
+            ]),
         };
-        assert_eq!(limits.for_account("big"), 50);
-        assert_eq!(limits.for_account("small"), 10);
+        assert_eq!(limits.for_account("big"), Some(50));
+        assert_eq!(limits.for_account("small"), Some(10));
+        assert_eq!(limits.for_account("unbounded"), None);
     }
 }

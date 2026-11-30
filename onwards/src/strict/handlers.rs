@@ -240,10 +240,11 @@ pub async fn chat_completions_handler<T: HttpClient + Clone + Send + Sync + 'sta
     State(state): State<AppState<T>>,
     req: Request<Body>,
 ) -> Response {
-    let headers = req.headers().clone();
-    let extensions = req.extensions().clone();
+    let (parts, body) = req.into_parts();
+    let headers = parts.headers;
+    let mut extensions = parts.extensions;
     let caller = Caller::new(&headers, &extensions);
-    let body_bytes = match axum::body::to_bytes(req.into_body(), state.body_limit).await {
+    let body_bytes = match axum::body::to_bytes(body, state.body_limit).await {
         Ok(bytes) => bytes,
         Err(_) => {
             return rejected(
@@ -262,6 +263,7 @@ pub async fn chat_completions_handler<T: HttpClient + Clone + Send + Sync + 'sta
 
     let original_model = request.model.clone();
     let is_streaming = request.stream.unwrap_or(false);
+    let n = request.n.unwrap_or(1);
 
     debug!(
         model = %original_model,
@@ -269,9 +271,16 @@ pub async fn chat_completions_handler<T: HttpClient + Clone + Send + Sync + 'sta
         stream = is_streaming,
         "Chat completions request validated"
     );
+    drop(request);
 
-    let resolved_model =
-        extract_model_from_request(&headers, &body_bytes).unwrap_or(original_model.clone());
+    let resolved_model = match crate::extract_model_override_header(&headers) {
+        Some(Ok(model)) => model,
+        _ => original_model.clone(),
+    };
+    extensions.insert(crate::StrictPreExtracted {
+        model: original_model,
+        is_stream: Some(is_streaming),
+    });
     let sse_buffer_limit = state.sse_buffer_limit;
     let response_id_override = caller_response_id(&state, &headers);
     let ForwardResult {
@@ -279,14 +288,7 @@ pub async fn chat_completions_handler<T: HttpClient + Clone + Send + Sync + 'sta
         trusted,
         attribution,
         internal_error,
-    } = forward_request(
-        state,
-        headers,
-        extensions,
-        "/chat/completions",
-        body_bytes.to_vec(),
-    )
-    .await;
+    } = forward_request(state, headers, extensions, "/chat/completions", body_bytes).await;
 
     let response = if response.status().is_success() {
         let response_is_sse = response_is_sse(&response);
@@ -305,7 +307,7 @@ pub async fn chat_completions_handler<T: HttpClient + Clone + Send + Sync + 'sta
                 trusted,
                 sse_buffer_limit,
                 response_id_override,
-                request.n.unwrap_or(1),
+                n,
             )
             .await
         } else {
@@ -375,6 +377,8 @@ pub async fn responses_handler<T: HttpClient + Clone + Send + Sync + 'static>(
         }
     };
 
+    drop(body_bytes);
+
     debug!(
         model = %request.model,
         has_previous_response_id = request.previous_response_id.is_some(),
@@ -406,6 +410,7 @@ pub async fn responses_handler<T: HttpClient + Clone + Send + Sync + 'static>(
             OnwardsErrorResponse::reasoning(&error),
         );
     }
+    drop(request_value);
 
     let original_model = request.model.clone();
     let is_streaming = request.stream.unwrap_or(false);
@@ -444,7 +449,7 @@ pub async fn responses_handler<T: HttpClient + Clone + Send + Sync + 'static>(
     }
 
     let body_bytes = match serde_json::to_vec(&request) {
-        Ok(bytes) => bytes,
+        Ok(bytes) => Bytes::from(bytes),
         Err(e) => {
             error!(error = %e, "Failed to serialize responses request");
             return error_response(
@@ -454,9 +459,17 @@ pub async fn responses_handler<T: HttpClient + Clone + Send + Sync + 'static>(
             );
         }
     };
+    drop(request);
 
-    let resolved_model =
-        extract_model_from_request(&headers, &body_bytes).unwrap_or(original_model.clone());
+    let resolved_model = match crate::extract_model_override_header(&headers) {
+        Some(Ok(model)) => model,
+        _ => original_model.clone(),
+    };
+    let mut extensions = extensions;
+    extensions.insert(crate::StrictPreExtracted {
+        model: original_model,
+        is_stream: Some(is_streaming),
+    });
     let ForwardResult {
         response,
         trusted,
@@ -494,10 +507,11 @@ pub async fn embeddings_handler<T: HttpClient + Clone + Send + Sync + 'static>(
     State(state): State<AppState<T>>,
     req: Request<Body>,
 ) -> Response {
-    let headers = req.headers().clone();
-    let extensions = req.extensions().clone();
+    let (parts, body) = req.into_parts();
+    let headers = parts.headers;
+    let mut extensions = parts.extensions;
     let caller = Caller::new(&headers, &extensions);
-    let body_bytes = match axum::body::to_bytes(req.into_body(), state.body_limit).await {
+    let body_bytes = match axum::body::to_bytes(body, state.body_limit).await {
         Ok(bytes) => bytes,
         Err(_) => {
             return rejected(
@@ -515,27 +529,27 @@ pub async fn embeddings_handler<T: HttpClient + Clone + Send + Sync + 'static>(
     };
 
     let original_model = request.model.clone();
+    drop(request);
 
     debug!(
         model = %original_model,
         "Embeddings request validated"
     );
 
-    let resolved_model =
-        extract_model_from_request(&headers, &body_bytes).unwrap_or(original_model.clone());
+    let resolved_model = match crate::extract_model_override_header(&headers) {
+        Some(Ok(model)) => model,
+        _ => original_model.clone(),
+    };
+    extensions.insert(crate::StrictPreExtracted {
+        model: original_model,
+        is_stream: Some(false),
+    });
     let ForwardResult {
         response,
         trusted,
         attribution,
         internal_error,
-    } = forward_request(
-        state,
-        headers,
-        extensions,
-        "/embeddings",
-        body_bytes.to_vec(),
-    )
-    .await;
+    } = forward_request(state, headers, extensions, "/embeddings", body_bytes).await;
 
     let response = if response.status().is_success() {
         sanitize_embeddings_response(response, resolved_model).await
@@ -554,10 +568,11 @@ pub async fn completions_handler<T: HttpClient + Clone + Send + Sync + 'static>(
     State(state): State<AppState<T>>,
     req: Request<Body>,
 ) -> Response {
-    let headers = req.headers().clone();
-    let extensions = req.extensions().clone();
+    let (parts, body) = req.into_parts();
+    let headers = parts.headers;
+    let mut extensions = parts.extensions;
     let caller = Caller::new(&headers, &extensions);
-    let body_bytes = match axum::body::to_bytes(req.into_body(), state.body_limit).await {
+    let body_bytes = match axum::body::to_bytes(body, state.body_limit).await {
         Ok(bytes) => bytes,
         Err(_) => {
             return rejected(
@@ -603,6 +618,8 @@ pub async fn completions_handler<T: HttpClient + Clone + Send + Sync + 'static>(
 
     let original_model = request.model.clone();
     let is_streaming = request.stream.unwrap_or(false);
+    let n = request.n.unwrap_or(1);
+    drop(request);
 
     debug!(
         model = %original_model,
@@ -610,8 +627,14 @@ pub async fn completions_handler<T: HttpClient + Clone + Send + Sync + 'static>(
         "Completions request validated"
     );
 
-    let resolved_model =
-        extract_model_from_request(&headers, &body_bytes).unwrap_or(original_model);
+    let resolved_model = match crate::extract_model_override_header(&headers) {
+        Some(Ok(model)) => model,
+        _ => original_model.clone(),
+    };
+    extensions.insert(crate::StrictPreExtracted {
+        model: original_model,
+        is_stream: Some(is_streaming),
+    });
     let sse_buffer_limit = state.sse_buffer_limit;
     let response_id_override = caller_response_id(&state, &headers);
     let ForwardResult {
@@ -619,14 +642,7 @@ pub async fn completions_handler<T: HttpClient + Clone + Send + Sync + 'static>(
         trusted,
         attribution,
         internal_error,
-    } = forward_request(
-        state,
-        headers,
-        extensions,
-        "/completions",
-        body_bytes.to_vec(),
-    )
-    .await;
+    } = forward_request(state, headers, extensions, "/completions", body_bytes).await;
 
     let response = if response.status().is_success() {
         let response_is_sse = response_is_sse(&response);
@@ -638,7 +654,7 @@ pub async fn completions_handler<T: HttpClient + Clone + Send + Sync + 'static>(
                 trusted,
                 sse_buffer_limit,
                 response_id_override,
-                request.n.unwrap_or(1),
+                n,
             )
             .await
         } else {
@@ -660,7 +676,7 @@ async fn forward_request<T: HttpClient + Clone + Send + Sync + 'static>(
     mut headers: HeaderMap,
     extensions: Extensions,
     path: &str,
-    body_bytes: Vec<u8>,
+    body_bytes: Bytes,
 ) -> ForwardResult {
     headers.insert(
         axum::http::header::CONTENT_TYPE,

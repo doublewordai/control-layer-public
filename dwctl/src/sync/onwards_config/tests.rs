@@ -2691,10 +2691,10 @@ async fn test_class_routed_model_has_one_target_per_class(pool: sqlx::PgPool) {
 
     let standard_limits = standard.inflight_limits().unwrap();
     assert_eq!(standard_limits.default, model_limit as u32);
-    assert_eq!(standard_limits.for_account(user_a), 50);
+    assert_eq!(standard_limits.for_account(user_a), Some(50));
     let fast_limits = fast.inflight_limits().unwrap();
     assert_eq!(fast_limits.default, 3);
-    assert_eq!(fast_limits.for_account(user_a), 9);
+    assert_eq!(fast_limits.for_account(user_a), Some(9));
     assert!(standard.batch_inflight_limit().is_some());
     assert_eq!(fast.batch_inflight_limit(), None);
 

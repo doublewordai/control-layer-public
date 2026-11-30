@@ -507,7 +507,7 @@ models:
                    write_multiplier_1h: "1", write_multiplier_24h: "1"} # unless a class sets its own
     classes:
       standard:
-        realtime_inflight: 200
+        realtime_inflight: 200    # positive integer or `unlimited` (bypass onwards cap)
         tariffs:                  # realtime and playground prices, per class
           - {name: realtime, purpose: realtime,
              input_per_million_tokens: "0.70", output_per_million_tokens: "1.40"}

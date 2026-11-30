@@ -1555,6 +1555,8 @@ pub async fn build_router(
 
     let api_routes = Router::new()
         .route("/config", get(api::handlers::config::get_config))
+        .route("/feature-flags", get(api::handlers::feature_flags::list_feature_flags))
+        .route("/feature-flags/{flag}", put(api::handlers::feature_flags::set_global_feature_flag))
         .route("/auth/cli-callback", get(api::handlers::auth::cli_callback))
         .route("/users", get(api::handlers::users::list_users))
         .route("/users", post(api::handlers::users::create_user))
@@ -1600,6 +1602,11 @@ pub async fn build_router(
         .route(
             "/users/{user_id}/groups/{group_id}",
             delete(api::handlers::groups::remove_group_from_user),
+        )
+        .route("/users/{user_id}/flags", get(api::handlers::feature_flags::get_user_feature_flags))
+        .route(
+            "/users/{user_id}/flags/{flag}",
+            put(api::handlers::feature_flags::set_account_feature_flag),
         )
         .route("/transactions", post(api::handlers::transactions::create_transaction))
         .route("/transactions/{transaction_id}", get(api::handlers::transactions::get_transaction))

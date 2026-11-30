@@ -45,25 +45,36 @@ pub async fn error_enrichment_middleware(
         .map(str::trim);
     let api_key = presented_key_hash(request.extensions(), bearer);
 
-    let (parts, body) = request.into_parts();
-    let bytes = match axum::body::to_bytes(body, usize::MAX).await {
-        Ok(b) => b,
-        Err(_) => {
-            let reconstructed = Request::from_parts(parts, Body::empty());
-            return next.run(reconstructed).await;
-        }
+    let (model_name, lookup_model, span_model, response) = if let Some(serving_name) = request.extensions().get::<ServingName>().cloned() {
+        let span_model = request
+            .extensions()
+            .get::<Recorder>()
+            .and_then(|rec| rec.configured_alias(&serving_name.requested))
+            .map(str::to_string);
+        let response = next.run(request).await;
+        (Some(serving_name.requested), Some(serving_name.model), span_model, response)
+    } else {
+        let (parts, body) = request.into_parts();
+        let bytes = match axum::body::to_bytes(body, usize::MAX).await {
+            Ok(b) => b,
+            Err(_) => {
+                let reconstructed = Request::from_parts(parts, Body::empty());
+                return next.run(reconstructed).await;
+            }
+        };
+
+        let model_name = serde_json::from_slice::<ChatRequest>(&bytes).ok().map(|req| req.model);
+        let lookup_model = model_name.as_deref().map(|model| ServingName::of(&parts.extensions, model).model);
+        let span_model = model_name
+            .as_deref()
+            .and_then(|model| parts.extensions.get::<Recorder>()?.configured_alias(model))
+            .map(str::to_string);
+
+        let reconstructed = Request::from_parts(parts, Body::from(bytes));
+
+        let response = next.run(reconstructed).await;
+        (model_name, lookup_model, span_model, response)
     };
-
-    let model_name = serde_json::from_slice::<ChatRequest>(&bytes).ok().map(|req| req.model);
-    let lookup_model = model_name.as_deref().map(|model| ServingName::of(&parts.extensions, model).model);
-    let span_model = model_name
-        .as_deref()
-        .and_then(|model| parts.extensions.get::<Recorder>()?.configured_alias(model))
-        .map(str::to_string);
-
-    let reconstructed = Request::from_parts(parts, Body::from(bytes));
-
-    let response = next.run(reconstructed).await;
 
     if response.status() == StatusCode::FORBIDDEN
         && response.extensions().get::<RejectionCode>().is_none()
@@ -1505,5 +1516,59 @@ mod tests {
 
         assert_eq!(response.status_code().as_u16(), 403);
         assert_eq!(response.text(), "No Auth");
+    }
+
+    #[dwctl_test_macros::test]
+    #[test_log::test]
+    async fn test_error_enrichment_uses_serving_name_extension_without_parsing_body(pool: PgPool) {
+        use tower::ServiceExt;
+
+        let user = create_test_user(&pool, Role::StandardUser).await;
+        let mut conn = pool.acquire().await.unwrap();
+        let api_key = ApiKeys::new(&mut conn)
+            .create(&ApiKeyCreateDBRequest {
+                user_id: user.id,
+                name: "Test Key".to_string(),
+                description: None,
+                purpose: ApiKeyPurpose::Realtime,
+                created_by: user.id,
+                spend_limit: None,
+                spend_limit_interval: None,
+            })
+            .await
+            .unwrap();
+        drop(conn);
+
+        let router = axum::Router::new()
+            .route(
+                "/ai/v1/chat/completions",
+                axum::routing::post(|| async { StatusCode::FORBIDDEN.into_response() }),
+            )
+            .layer(axum::middleware::from_fn_with_state(
+                sqlx_pool_router::DynPools::new(pool.clone()),
+                error_enrichment_middleware,
+            ));
+
+        let mut req = Request::builder()
+            .method(axum::http::Method::POST)
+            .uri("/ai/v1/chat/completions")
+            .header("authorization", format!("Bearer {}", api_key.secret))
+            .header("content-type", "application/json")
+            .body(Body::from("not-json-at-all"))
+            .unwrap();
+        req.extensions_mut().insert(ServingName {
+            requested: "restricted-model:fast".to_string(),
+            model: "restricted-model".to_string(),
+            class: Some("fast".to_string()),
+        });
+
+        let response = router.oneshot(req).await.unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let body = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(
+            body.contains("restricted-model:fast"),
+            "expected ServingName fast path to enrich with requested alias, got: {body}"
+        );
     }
 }

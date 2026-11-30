@@ -451,7 +451,11 @@ pub async fn inference_middleware<P: PoolProvider + Clone + Send + Sync + 'stati
         ServiceTier::Realtime => {
             let realtime_input = fusillade::CreateRealtimeInput {
                 request_id,
-                body: if zdr { String::new() } else { request_value.to_string() },
+                body: if zdr || !background {
+                    String::new()
+                } else {
+                    request_value.to_string()
+                },
                 model: model.to_string(),
                 endpoint: state.loopback_base_url.clone(),
                 method: "POST".to_string(),
@@ -459,7 +463,7 @@ pub async fn inference_middleware<P: PoolProvider + Clone + Send + Sync + 'stati
                 created_by: created_by.unwrap_or_default(),
             };
             let client_usage = super::stream_usage::requested_usage(&endpoint, &request_value);
-            drop(request_value);
+            crate::inference::ParsedJsonBody::insert_into(&mut parts.extensions, request_value);
             let response = handle_realtime(&state, realtime_input, &resp_id, model, background, zdr, parts, body_bytes, next).await;
             match client_usage {
                 Some(usage) => super::stream_usage::apply(response, usage, state.sse_buffer_limit),

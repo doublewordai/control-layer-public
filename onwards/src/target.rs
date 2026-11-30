@@ -2401,8 +2401,8 @@ mod tests {
             .get("gpt-4")
             .and_then(|pools| pools.default_pool().inflight_limits().cloned())
             .unwrap();
-        assert_eq!(limits.for_account("acme"), 200);
-        assert_eq!(limits.for_account("someone-else"), 20);
+        assert_eq!(limits.for_account("acme"), Some(200));
+        assert_eq!(limits.for_account("someone-else"), Some(20));
         assert_eq!(
             targets
                 .targets

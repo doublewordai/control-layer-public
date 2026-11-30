@@ -30,6 +30,50 @@ fn is_class_key(key: &str) -> bool {
 }
 const STANDARD_CLASS: &str = "standard";
 
+pub const UNLIMITED_INFLIGHT_DB: i32 = onwards::inflight::UNLIMITED_INFLIGHT as i32;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum UnlimitedKeyword {
+    Unlimited,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum RealtimeInflightLimit {
+    Count(i32),
+    Unlimited(UnlimitedKeyword),
+}
+
+impl RealtimeInflightLimit {
+    fn to_db_value(self) -> i32 {
+        match self {
+            Self::Count(limit) => limit,
+            Self::Unlimited(_) => UNLIMITED_INFLIGHT_DB,
+        }
+    }
+}
+
+impl std::fmt::Display for RealtimeInflightLimit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Count(limit) => write!(f, "{limit}"),
+            Self::Unlimited(_) => f.write_str("unlimited"),
+        }
+    }
+}
+
+fn validate_inflight_limit(limit: RealtimeInflightLimit, context: &str) -> Result<()> {
+    if let RealtimeInflightLimit::Count(value) = limit {
+        ensure!(value > 0, "{context}: realtime_inflight must be positive");
+        ensure!(
+            value < UNLIMITED_INFLIGHT_DB,
+            "{context}: realtime_inflight {value} is reserved; write `unlimited` instead"
+        );
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone)]
 pub struct AccountLimitsCatalog {
     files: Vec<AccountLimitsFile>,
@@ -51,7 +95,7 @@ pub struct AccountDocument {
     #[serde(default)]
     pub capacity_refusal_status: Option<u16>,
     #[serde(default)]
-    pub realtime_inflight: BTreeMap<String, i32>,
+    pub realtime_inflight: BTreeMap<String, RealtimeInflightLimit>,
     #[serde(default)]
     pub models: BTreeMap<String, AccountModelPolicy>,
 }
@@ -75,7 +119,7 @@ pub struct AccountModelPolicy {
 #[serde(deny_unknown_fields)]
 pub struct AccountClassPolicy {
     #[serde(default)]
-    pub realtime_inflight: Option<i32>,
+    pub realtime_inflight: Option<RealtimeInflightLimit>,
     #[serde(default)]
     pub tariffs: Vec<Tariff>,
     #[serde(default)]
@@ -129,7 +173,11 @@ impl AccountDocument {
                     .classes
                     .iter()
                     .filter(|(class, _)| class.as_str() != STANDARD_CLASS)
-                    .filter_map(move |(class, policy)| policy.realtime_inflight.map(|limit| ((alias.as_str(), class.as_str()), limit)))
+                    .filter_map(move |(class, policy)| {
+                        policy
+                            .realtime_inflight
+                            .map(|limit| ((alias.as_str(), class.as_str()), limit.to_db_value()))
+                    })
             })
             .collect()
     }
@@ -138,11 +186,11 @@ impl AccountDocument {
         let mut limits: BTreeMap<&str, i32> = self
             .realtime_inflight
             .iter()
-            .map(|(alias, limit)| (alias.as_str(), *limit))
+            .map(|(alias, limit)| (alias.as_str(), limit.to_db_value()))
             .collect();
         for (alias, model) in &self.models {
             if let Some(limit) = model.classes.get(STANDARD_CLASS).and_then(|class| class.realtime_inflight) {
-                limits.insert(alias.as_str(), limit);
+                limits.insert(alias.as_str(), limit.to_db_value());
             }
         }
         limits
@@ -282,7 +330,7 @@ impl AccountLimitsCatalog {
             }
             validate_priority(document.priority, &format!("{source}: account {account:?}"))?;
             for (alias, limit) in &document.realtime_inflight {
-                ensure!(*limit > 0, "{source}: realtime_inflight limit on {alias:?} must be positive");
+                validate_inflight_limit(*limit, &format!("{source}: model {alias:?}"))?;
             }
             for (alias, model) in &document.models {
                 let context = format!("{source}: model {alias:?}");
@@ -302,7 +350,7 @@ impl AccountLimitsCatalog {
                     ensure!(is_class_key(class), "{context}: invalid class key");
                     ensure!(!policy.is_empty(), "{context} configures nothing");
                     if let Some(limit) = policy.realtime_inflight {
-                        ensure!(limit > 0, "{context}: realtime_inflight must be positive");
+                        validate_inflight_limit(limit, &context)?;
                         if let Some(older) = document.realtime_inflight.get(alias) {
                             ensure!(
                                 *older == limit,
@@ -918,7 +966,7 @@ mod tests {
             .unwrap()
     }
 
-    async fn gateway_limit(pool: &PgPool, alias: &str, account: Uuid) -> u32 {
+    async fn gateway_limit(pool: &PgPool, alias: &str, account: Uuid) -> Option<u32> {
         crate::sync::onwards_config::load_targets_from_db(pool, &[], false)
             .await
             .unwrap()
@@ -979,6 +1027,46 @@ mod tests {
         assert_eq!(catalog.files[0].document.capacity_refusal_status, Some(429));
     }
 
+    #[test]
+    fn unlimited_realtime_inflight_is_accepted_validated_and_in_schema() {
+        let directory = tempdir().unwrap();
+        write(
+            directory.path(),
+            "openrouter.yaml",
+            "account: openrouter\nmodels:\n  zai-org/GLM-5.3:\n    classes:\n      standard:\n        realtime_inflight: unlimited\n        priority: 200\n",
+        );
+        write(
+            directory.path(),
+            "legacy.yaml",
+            "account: legacy\nrealtime_inflight:\n  zai-org/GLM-5.3: unlimited\n",
+        );
+        let catalog = AccountLimitsCatalog::load(directory.path()).unwrap();
+        for file in &catalog.files {
+            assert_eq!(file.document.limits().get("zai-org/GLM-5.3").copied(), Some(UNLIMITED_INFLIGHT_DB));
+        }
+
+        let schema = AccountLimitsCatalog::json_schema().unwrap();
+        assert!(schema.contains("unlimited"), "{schema}");
+
+        let raw_max_dir = tempdir().unwrap();
+        write(
+            raw_max_dir.path(),
+            "bad.yaml",
+            &format!("account: acme\nrealtime_inflight:\n  org/model: {}\n", UNLIMITED_INFLIGHT_DB),
+        );
+        let err = format!("{:#}", AccountLimitsCatalog::load(raw_max_dir.path()).unwrap_err());
+        assert!(err.contains("write `unlimited` instead"), "{err}");
+
+        let conflict_dir = tempdir().unwrap();
+        write(
+            conflict_dir.path(),
+            "conflict.yaml",
+            "account: acme\nrealtime_inflight:\n  org/model: unlimited\nmodels:\n  org/model:\n    classes:\n      standard:\n        realtime_inflight: 100\n",
+        );
+        let err = format!("{:#}", AccountLimitsCatalog::load(conflict_dir.path()).unwrap_err());
+        assert!(err.contains("conflicts with the top-level"), "{err}");
+    }
+
     #[dwctl_test_macros::test]
     async fn capacity_refusal_statuses_are_keyed_by_account_id_and_omit_the_default(pool: PgPool) {
         let acme = insert_account(&pool, "acme", "organization").await;
@@ -1010,9 +1098,9 @@ mod tests {
         write(directory.path(), "bob.yaml", "account: bob\nrealtime_inflight:\n  org/model: 70\n");
         apply(&pool, &AccountLimitsCatalog::load(directory.path()).unwrap()).await.unwrap();
         assert_eq!(stored(&pool).await, vec![(model, person, 70), (model, org, 250)]);
-        assert_eq!(gateway_limit(&pool, "org/model", org).await, 250);
-        assert_eq!(gateway_limit(&pool, "org/model", person).await, 70);
-        assert_eq!(gateway_limit(&pool, "org/model", other).await, 14);
+        assert_eq!(gateway_limit(&pool, "org/model", org).await, Some(250));
+        assert_eq!(gateway_limit(&pool, "org/model", person).await, Some(70));
+        assert_eq!(gateway_limit(&pool, "org/model", other).await, Some(14));
 
         write(
             directory.path(),
@@ -1022,7 +1110,7 @@ mod tests {
         fs::remove_file(directory.path().join("bob.yaml")).unwrap();
         apply(&pool, &AccountLimitsCatalog::load(directory.path()).unwrap()).await.unwrap();
         assert_eq!(stored(&pool).await, vec![(model, org, 300)]);
-        assert_eq!(gateway_limit(&pool, "org/model", person).await, 14);
+        assert_eq!(gateway_limit(&pool, "org/model", person).await, Some(14));
 
         apply(&pool, &AccountLimitsCatalog::load(directory.path().join("absent")).unwrap())
             .await
@@ -1269,7 +1357,7 @@ mod tests {
             (overlay.priority, overlay.ttft_ms, overlay.itl_ms),
             (Some(300), Some(1000), Some(30))
         );
-        assert_eq!(gateway_limit(&pool, "org/model", org).await, 900);
+        assert_eq!(gateway_limit(&pool, "org/model", org).await, Some(900));
 
         fs::remove_file(directory.path().join("acme.yaml")).unwrap();
         fs::remove_file(directory.path().join("bob.yaml")).unwrap();

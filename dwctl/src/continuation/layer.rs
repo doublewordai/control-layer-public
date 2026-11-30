@@ -207,7 +207,7 @@ pub async fn continuation_middleware(State(state): State<ContinuationState>, req
         .map(str::to_string);
     let token = presented_key(&request);
 
-    let (parts, body) = request.into_parts();
+    let (mut parts, body) = request.into_parts();
     let body_bytes = match axum::body::to_bytes(body, state.body_limit).await {
         Ok(b) => b,
         Err(e) => {
@@ -224,40 +224,49 @@ pub async fn continuation_middleware(State(state): State<ContinuationState>, req
         }
     };
 
-    let forward = |parts, bytes: Bytes| Request::from_parts(parts, Body::from(bytes));
-    let parsed = serde_json::from_slice::<Value>(&body_bytes).ok();
+    let forward_with = |mut parts: axum::http::request::Parts, bytes: Bytes, parsed: Option<Value>| {
+        if let Some(value) = parsed {
+            crate::inference::ParsedJsonBody::insert_into(&mut parts.extensions, value);
+        }
+        Request::from_parts(parts, Body::from(bytes))
+    };
+    let parsed =
+        crate::inference::ParsedJsonBody::take_from(&mut parts.extensions).or_else(|| serde_json::from_slice::<Value>(&body_bytes).ok());
 
     let fusillade_stream = parts
         .headers
         .get("x-fusillade-stream")
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.eq_ignore_ascii_case("true"));
-    let Some(body) = parsed.filter(|b| fusillade_stream || b.get("stream").and_then(Value::as_bool) == Some(true)) else {
-        return next.run(forward(parts, body_bytes)).await;
+    let Some(body) = parsed else {
+        return next.run(forward_with(parts, body_bytes, None)).await;
     };
+    if !(fusillade_stream || body.get("stream").and_then(Value::as_bool) == Some(true)) {
+        return next.run(forward_with(parts, body_bytes, Some(body))).await;
+    }
     let Some(model) = body.get("model").and_then(Value::as_str).map(str::to_string) else {
-        return next.run(forward(parts, body_bytes)).await;
+        return next.run(forward_with(parts, body_bytes, Some(body))).await;
     };
 
     let Some(route) = state.routes.get(&model) else {
         metrics::record_outcome("ineligible", "no_route", "unknown");
-        return next.run(forward(parts, body_bytes)).await;
+        return next.run(forward_with(parts, body_bytes, Some(body))).await;
     };
     if is_structured_output(&body, &model) {
         metrics::record_outcome("ineligible", "structured_output", "unknown");
-        return next.run(forward(parts, body_bytes)).await;
+        return next.run(forward_with(parts, body_bytes, Some(body))).await;
     }
     if body.get("logprobs").and_then(Value::as_bool) == Some(true) {
         metrics::record_outcome("ineligible", "logprobs", "unknown");
-        return next.run(forward(parts, body_bytes)).await;
+        return next.run(forward_with(parts, body_bytes, Some(body))).await;
     }
     if body.get("n").and_then(Value::as_u64).is_some_and(|n| n > 1) {
         metrics::record_outcome("ineligible", "multi_choice", "unknown");
-        return next.run(forward(parts, body_bytes)).await;
+        return next.run(forward_with(parts, body_bytes, Some(body))).await;
     }
     if body_bytes.len() > state.cfg.max_buffer_bytes {
         metrics::record_outcome("ineligible", "cap_exceeded", "unknown");
-        return next.run(forward(parts, body_bytes)).await;
+        return next.run(forward_with(parts, body_bytes, Some(body))).await;
     }
 
     let mut ctx = RequestContext {
@@ -270,7 +279,7 @@ pub async fn continuation_middleware(State(state): State<ContinuationState>, req
         prices: None,
     };
 
-    let response = next.run(forward(parts, body_bytes)).await;
+    let response = next.run(forward_with(parts, body_bytes, None)).await;
 
     if !response.status().is_success() {
         metrics::record_outcome("disarmed", "non_2xx", "unknown");

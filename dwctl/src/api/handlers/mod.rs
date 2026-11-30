@@ -32,6 +32,7 @@ pub mod config;
 pub mod connections;
 pub mod daemons;
 pub mod deployments;
+pub mod feature_flags;
 pub mod files;
 pub mod groups;
 pub mod images;
