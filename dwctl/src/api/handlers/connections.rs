@@ -363,8 +363,13 @@ pub async fn trigger_sync<P: PoolProvider>(
         .await
         .map_err(Error::Database)?;
 
-    if let Err(e) = state
-        .task_runner
+    let Some(ref task_runner) = state.task_runner else {
+        SyncOperations::new(&mut conn).update_status(sync_op.id, "failed").await.ok();
+        return Err(Error::Internal {
+            operation: "enqueue sync job: background task runner disabled".to_string(),
+        });
+    };
+    if let Err(e) = task_runner
         .sync_connection_job
         .enqueue(&crate::connections::sync::SyncConnectionInput {
             sync_id: sync_op.id,

@@ -94,6 +94,8 @@ pub struct RequestContext {
     pub route: RouteInfo,
     pub origin: &'static str,
     pub prices: Option<onwards::serving::BillingPrices>,
+    pub force_self_hosted_only: bool,
+    pub cache_salt: Option<onwards::serving::CacheSalt>,
 }
 
 impl RequestContext {
@@ -269,6 +271,7 @@ pub async fn continuation_middleware(State(state): State<ContinuationState>, req
         return next.run(forward_with(parts, body_bytes, Some(body))).await;
     }
 
+    let force_self_hosted_only = parts.extensions.get::<onwards::ForceSelfHostedOnly>().is_some();
     let mut ctx = RequestContext {
         model,
         body,
@@ -277,6 +280,8 @@ pub async fn continuation_middleware(State(state): State<ContinuationState>, req
         route,
         origin: "unknown",
         prices: None,
+        force_self_hosted_only,
+        cache_salt: None,
     };
 
     let response = next.run(forward_with(parts, body_bytes, None)).await;
@@ -300,6 +305,7 @@ pub async fn continuation_middleware(State(state): State<ContinuationState>, req
     }
     ctx.origin = origin.label();
     ctx.prices = response.extensions().get::<onwards::serving::BillingPrices>().copied();
+    ctx.cache_salt = response.extensions().get::<onwards::serving::CacheSalt>().cloned();
     metrics::record_eligible_stream(&ctx.model, ctx.origin);
 
     tee(response, state, ctx)
@@ -686,6 +692,8 @@ mod tests {
             route: RouteInfo::default(),
             origin: "realtime",
             prices: None,
+            force_self_hosted_only: false,
+            cache_salt: None,
         };
         assert_eq!(ctx.messages()[0]["role"], "user");
         assert!(ctx.tools().is_some());
@@ -700,6 +708,8 @@ mod tests {
             route: RouteInfo::default(),
             origin: "realtime",
             prices: None,
+            force_self_hosted_only: false,
+            cache_salt: None,
         };
         assert_eq!(ctx.max_tokens(), Some(42));
         assert!(ctx.tools().is_none());

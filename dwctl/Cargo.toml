@@ -81,6 +81,7 @@ reqwest = { version = "0.13", default-features = false, features = [
   "rustls-no-provider",
   "http2",
   "charset",
+  "stream",
 ] }
 humantime = "2.2.0"
 humantime-serde = "1.1"

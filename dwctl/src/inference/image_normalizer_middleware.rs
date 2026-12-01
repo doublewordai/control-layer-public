@@ -121,7 +121,9 @@ pub async fn image_normalizer_middleware(
     let attribution_for_access = caller_lookup.as_ref().ok().copied().flatten().map(|c| c.attribution);
 
     let zdr_dispatch_id = zdr_dispatch_request_id(&request);
-    let zdr = zdr_dispatch_id.is_some() || crate::inference::zdr::is_zdr_request(&state.key_policy_cache, presented_key.as_ref());
+    let zdr = zdr_dispatch_id.is_some()
+        || crate::edge::is_force_zdr(request.extensions())
+        || crate::inference::zdr::is_zdr_request(&state.key_policy_cache, presented_key.as_ref());
 
     let normalizer = state.normalizer.clone();
     let is_daemon_dispatch = match caller_lookup {
@@ -1290,5 +1292,45 @@ mod tests {
         assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
         let body: Value = serde_json::from_slice(&to_bytes(resp.into_body(), usize::MAX).await.unwrap()).unwrap();
         assert_eq!(body["error"]["code"], "image_url_rejected");
+    }
+
+    #[tokio::test]
+    async fn edge_force_zdr_inlines_images_without_storing() {
+        let store = Arc::new(MemoryStore::new().with_base_url("http://test.local/dw-img"));
+        let normalizer = Arc::new(DefaultImageNormalizer::new(FetcherConfig::default(), store.clone()).with_unique_upload_keys(true));
+        let state = ImageNormalizerMiddlewareState {
+            enabled: true,
+            normalizer,
+            realtime_ttl: Duration::from_secs(900),
+            token_ttl: Duration::from_secs(1800),
+            pool: None,
+            keystore: None,
+            key_policy_cache: crate::sync::key_policy::KeyPolicyCache::empty(),
+        };
+        let router = build_router(state).layer(axum::Extension(crate::edge::EdgeForceZdr));
+        let (status, echoed) = post_json(
+            router,
+            "/chat/completions",
+            json!({
+                "model": "vision",
+                "messages": [{
+                    "role": "user",
+                    "content": [{ "type": "image_url", "image_url": { "url": TINY_PNG_DATA_URI } }]
+                }]
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let forwarded = echoed["messages"][0]["content"][0]["image_url"]["url"]
+            .as_str()
+            .expect("image_url.url should still be a string");
+        assert!(
+            forwarded.starts_with("data:image/png;base64,"),
+            "expected inlined data: URI under EdgeForceZdr, got: {forwarded}"
+        );
+        assert!(
+            store.objects().is_empty(),
+            "EdgeForceZdr must never persist images to the object store"
+        );
     }
 }

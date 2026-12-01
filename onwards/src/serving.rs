@@ -11,6 +11,7 @@ pub const ITL_TARGET_FIELD: &str = "itl_target";
 pub const NVEXT_AGENT_HINTS_FIELD: &str = "agent_hints";
 pub const PRIORITY_FIELD: &str = "priority";
 pub const NVEXT_BILLING_FIELD: &str = "billing";
+pub const NVEXT_CACHE_SALT_FIELD: &str = "cache_salt";
 pub const DEFAULT_PRIORITY: i32 = 0;
 pub const ACCOUNT_LABEL: &str = "account";
 pub const ACCOUNT_NAME_LABEL: &str = "account_name";
@@ -120,6 +121,80 @@ pub fn scrub_billing(nvext: &mut serde_json::Map<String, serde_json::Value>) -> 
     nvext.shift_remove(NVEXT_BILLING_FIELD).is_some()
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CacheSalt(String);
+
+impl CacheSalt {
+    pub fn new(salt: impl Into<String>) -> Option<Self> {
+        let salt = salt.into();
+        (!salt.is_empty()).then_some(Self(salt))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    pub fn stamp(&self, body: &mut serde_json::Map<String, serde_json::Value>) {
+        let nvext = body
+            .entry(NVEXT_FIELD)
+            .or_insert_with(|| serde_json::Value::Object(Default::default()));
+        if !nvext.is_object() {
+            *nvext = serde_json::Value::Object(Default::default());
+        }
+        nvext
+            .as_object_mut()
+            .expect("nvext was just made an object")
+            .insert(
+                NVEXT_CACHE_SALT_FIELD.to_string(),
+                serde_json::Value::String(self.0.clone()),
+            );
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum CacheSaltModels {
+    #[default]
+    Disabled,
+    Models(std::collections::HashSet<String>),
+    All,
+}
+
+impl CacheSaltModels {
+    pub fn from_config<I, S>(models: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        let mut set = std::collections::HashSet::new();
+        for model in models {
+            let model = model.as_ref();
+            if model == "*" {
+                return Self::All;
+            }
+            if !model.is_empty() {
+                set.insert(model.to_string());
+            }
+        }
+        if set.is_empty() {
+            Self::Disabled
+        } else {
+            Self::Models(set)
+        }
+    }
+
+    pub fn allows(&self, model: &str) -> bool {
+        match self {
+            Self::Disabled => false,
+            Self::Models(set) => set.contains(model),
+            Self::All => true,
+        }
+    }
+}
+
+pub fn scrub_cache_salt(nvext: &mut serde_json::Map<String, serde_json::Value>) -> bool {
+    nvext.shift_remove(NVEXT_CACHE_SALT_FIELD).is_some()
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ProviderKind {
@@ -151,6 +226,9 @@ impl FromStr for ProviderKind {
         }
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ForceSelfHostedOnly;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ServingClassOutcome {
@@ -1201,6 +1279,52 @@ mod handler_tests {
     }
 
     #[tokio::test]
+    async fn force_self_hosted_only_extension_overrides_account_and_overlay() {
+        let members = [DYNAMO, EXTERNAL];
+        let mut s = setup(&members);
+        s.overlay = Some(ServingOverlay {
+            self_hosted_only: Some(false),
+            ..Default::default()
+        });
+
+        let mock = MockHttpClient::new(StatusCode::INTERNAL_SERVER_ERROR, r#"{"error":"boom"}"#);
+        let router = build_router(AppState::with_client(targets(&s), mock.clone()))
+            .layer(axum::Extension(ForceSelfHostedOnly));
+        let srv = TestServer::new(router).unwrap();
+        let response = post(&srv, "gpt-4", json!({})).await;
+        assert!(response.status_code().is_server_error());
+        let requests = mock.get_requests();
+        assert!(!requests.is_empty());
+        assert!(
+            requests
+                .iter()
+                .all(|r| r.uri.starts_with("https://dynamo.example.com/")),
+            "ForceSelfHostedOnly must prevent external fallback on passthrough router"
+        );
+
+        let s_external_only = setup(&[EXTERNAL]);
+        let mock = MockHttpClient::new(StatusCode::OK, OK_BODY);
+        let router = build_strict_router(AppState::with_client(
+            targets(&s_external_only),
+            mock.clone(),
+        ))
+        .layer(axum::Extension(ForceSelfHostedOnly));
+        let srv = TestServer::new(router).unwrap();
+        let response = srv
+            .post("/chat/completions")
+            .add_header("authorization", format!("Bearer {KEY}"))
+            .json(&json!({
+                "model": ALIAS,
+                "messages": [{"role": "user", "content": "hi"}]
+            }))
+            .await;
+        assert_eq!(response.status_code(), StatusCode::SERVICE_UNAVAILABLE);
+        let err: serde_json::Value = response.json();
+        assert_eq!(err["error"]["code"], "no_eligible_provider", "{err}");
+        assert!(mock.get_requests().is_empty());
+    }
+
+    #[tokio::test]
     async fn a_named_pool_request_is_resolved_against_the_alias_policy() {
         let s = with_deal(&[DYNAMO]);
         let mock = MockHttpClient::new(
@@ -1340,6 +1464,189 @@ mod handler_tests {
                 .target
                 .kind,
             ProviderKind::External
+        );
+    }
+
+    #[test]
+    fn cache_salt_rejects_empty_and_stamps_without_clobbering_siblings() {
+        assert!(CacheSalt::new("").is_none());
+        let salt = CacheSalt::new("deadbeef").expect("non-empty salt");
+        assert_eq!(salt.as_str(), "deadbeef");
+
+        let mut body = json!({"model": "m", "nvext": {"cache_control": {"enabled": true}}});
+        salt.stamp(body.as_object_mut().unwrap());
+        assert_eq!(
+            body["nvext"],
+            json!({"cache_control": {"enabled": true}, "cache_salt": "deadbeef"})
+        );
+        assert!(scrub_cache_salt(body["nvext"].as_object_mut().unwrap()));
+        assert!(!scrub_cache_salt(body["nvext"].as_object_mut().unwrap()));
+        assert_eq!(body["nvext"], json!({"cache_control": {"enabled": true}}));
+
+        let mut malformed = json!({"model": "m", "nvext": "not-an-object"});
+        salt.stamp(malformed.as_object_mut().unwrap());
+        assert_eq!(malformed["nvext"], json!({"cache_salt": "deadbeef"}));
+    }
+
+    async fn post_salted(
+        targets: Targets,
+        mock: &MockHttpClient,
+        salt: Option<CacheSalt>,
+        cache_salt_models: &[&str],
+        body_extra: serde_json::Value,
+    ) -> StatusCode {
+        use tower::ServiceExt;
+        let mut payload = json!({"model": ALIAS, "messages": [{"role": "user", "content": "hi"}]});
+        if let Some(extra) = body_extra.as_object() {
+            for (k, v) in extra {
+                payload[k] = v.clone();
+            }
+        }
+        let mut request = Request::builder()
+            .method("POST")
+            .uri("/v1/chat/completions")
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {KEY}"))
+            .body(Body::from(payload.to_string()))
+            .unwrap();
+        if let Some(salt) = salt {
+            request.extensions_mut().insert(salt);
+        }
+        build_router(
+            AppState::with_client(targets, mock.clone()).with_cache_salt_models(cache_salt_models),
+        )
+        .oneshot(request)
+        .await
+        .unwrap()
+        .status()
+    }
+
+    #[tokio::test]
+    async fn cache_salt_reaches_only_allowlisted_dynamo_members_and_never_leaks_on_failover() {
+        let salt = CacheSalt::new("a".repeat(64)).unwrap();
+
+        let mock = MockHttpClient::new(StatusCode::OK, OK_BODY);
+        let status = post_salted(
+            targets(&setup(&[DYNAMO])),
+            &mock,
+            Some(salt.clone()),
+            &[],
+            json!({}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            body(&mock.get_requests()[0])["nvext"]
+                .get("cache_salt")
+                .is_none(),
+            "empty allowlist must not stamp nvext.cache_salt"
+        );
+
+        let mock = MockHttpClient::new(StatusCode::OK, OK_BODY);
+        let status = post_salted(
+            targets(&setup(&[DYNAMO])),
+            &mock,
+            Some(salt.clone()),
+            &[ALIAS],
+            json!({}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            body(&mock.get_requests()[0])["nvext"],
+            json!({
+                "agent_hints": {"priority": 0},
+                "cache_salt": salt.as_str(),
+            })
+        );
+
+        for member in [EXTERNAL, HOSTED] {
+            let mock = MockHttpClient::new(StatusCode::OK, OK_BODY);
+            let status = post_salted(
+                targets(&setup(&[member])),
+                &mock,
+                Some(salt.clone()),
+                &["*"],
+                json!({}),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK);
+            assert!(
+                body(&mock.get_requests()[0]).get("nvext").is_none(),
+                "{:?} must not receive nvext.cache_salt",
+                member.1
+            );
+        }
+
+        let mock = MockHttpClient::new(StatusCode::INTERNAL_SERVER_ERROR, r#"{"error":"boom"}"#);
+        post_salted(
+            targets(&setup(&[DYNAMO, EXTERNAL])),
+            &mock,
+            Some(salt.clone()),
+            &[ALIAS],
+            json!({}),
+        )
+        .await;
+        let requests = mock.get_requests();
+        assert_eq!(requests.len(), 2);
+        assert_eq!(body(&requests[0])["nvext"]["cache_salt"], salt.as_str());
+        assert!(body(&requests[1]).get("nvext").is_none());
+
+        let mixed_providers = vec![
+            Provider::new(
+                Target::builder()
+                    .url(DYNAMO.0.parse().unwrap())
+                    .kind(ProviderKind::Dynamo)
+                    .onwards_model("vllm-model".to_string())
+                    .build(),
+                1,
+            ),
+            Provider::new(
+                Target::builder()
+                    .url("https://dynamo-sglang.example.com/".parse().unwrap())
+                    .kind(ProviderKind::Dynamo)
+                    .onwards_model("sglang-model".to_string())
+                    .build(),
+                1,
+            ),
+        ];
+        let mixed_pool = ProviderPool::with_config(
+            mixed_providers,
+            None,
+            None,
+            None,
+            Some(FallbackConfig {
+                enabled: true,
+                on_status: vec![500],
+                ..Default::default()
+            }),
+            LoadBalanceStrategy::Priority,
+            false,
+            Vec::new(),
+        );
+        let mixed_targets = targets(&setup(&[DYNAMO]));
+        mixed_targets.targets.insert(
+            ALIAS.to_string(),
+            TargetPools::with_pools(mixed_pool, HashMap::new()),
+        );
+        let mock = MockHttpClient::new(StatusCode::INTERNAL_SERVER_ERROR, r#"{"error":"boom"}"#);
+        post_salted(
+            mixed_targets,
+            &mock,
+            Some(salt.clone()),
+            &["vllm-model"],
+            json!({}),
+        )
+        .await;
+        let requests = mock.get_requests();
+        assert_eq!(requests.len(), 2);
+        assert_eq!(body(&requests[0])["model"], "vllm-model");
+        assert_eq!(body(&requests[0])["nvext"]["cache_salt"], salt.as_str());
+        assert_eq!(body(&requests[1])["model"], "sglang-model");
+        assert!(
+            body(&requests[1])["nvext"].get("cache_salt").is_none(),
+            "SGLang failover member must not receive nvext.cache_salt: {}",
+            body(&requests[1])
         );
     }
 }

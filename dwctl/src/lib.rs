@@ -14,6 +14,7 @@ pub mod connections;
 pub mod continuation;
 mod crypto;
 pub mod db;
+pub mod edge;
 mod email;
 pub mod encryption;
 mod error_enrichment;
@@ -157,7 +158,7 @@ where
     #[builder(default)]
     pub batch_sla_metrics: Arc<arc_swap::ArcSwap<metrics::batch_sla::Snapshot>>,
     pub request_manager: Arc<fusillade_arsenal::PostgresRequestManager<P>>,
-    pub task_runner: Arc<tasks::TaskRunner<P>>,
+    pub task_runner: Option<Arc<tasks::TaskRunner<P>>>,
     pub limiters: limits::Limiters,
     pub connections_encryption_key: Option<Vec<u8>>,
     pub response_store: Arc<crate::inference::store::FusilladeResponseStore<P>>,
@@ -289,6 +290,7 @@ fn get_or_install_prometheus_handle() -> PrometheusHandle {
             crate::metrics::describe_cache_info_metrics();
             crate::inference::body_limit::describe_decode_slot_metrics();
             crate::inference::latency::describe_pre_onwards_metrics();
+            crate::inference::keepalive::describe_keepalive_metrics();
             crate::api::handlers::files::initialize_upload_rejection_metrics();
             handle
         })
@@ -1162,12 +1164,12 @@ async fn setup_database(
     };
 
     if main.is_split() {
-        const MIN_DIRECT_FOR_SESSION_WORK: u32 = 6;
+        let min_direct_for_session_work: u32 = if config.edge.enabled { 3 } else { 6 };
         let direct_max = main.direct.write().options().get_max_connections();
-        if direct_max < MIN_DIRECT_FOR_SESSION_WORK {
+        if direct_max < min_direct_for_session_work {
             warn!(
                 direct_max,
-                minimum = MIN_DIRECT_FOR_SESSION_WORK,
+                minimum = min_direct_for_session_work,
                 "database.direct_pool.max_connections is below the number of session-scoped consumers \
                  (LISTEN loops + leader lock); listeners will fail to acquire a connection"
             );
@@ -1186,7 +1188,7 @@ async fn setup_database(
     migrations::at_startup(config.migrations.mode, &migrations::Target::fusillade(), &fusillade.direct.write()).await?;
 
     let daemon = &config.background_services.batch_daemon;
-    let batch_capable = !matches!(daemon.mode, config::DaemonMode::RequestOnly);
+    let batch_capable = !config.edge.enabled && !matches!(daemon.mode, config::DaemonMode::RequestOnly);
     let partition_maintenance_pool = if batch_capable {
         let (unfinished_retirements, identity_mismatch, retired_routes_exist): (i64, bool, bool) =
             sqlx::query_as(include_str!("retention_preflight.sql"))
@@ -1237,7 +1239,9 @@ async fn setup_database(
     };
 
     startup_stage!("db.fusillade");
-    migrations::underway_at_startup(config.migrations.mode, &main.direct.write()).await?;
+    if !config.edge.enabled {
+        migrations::underway_at_startup(config.migrations.mode, &main.direct.write()).await?;
+    }
     startup_stage!("db.underway");
 
     let outlet = if config.enable_request_logging {
@@ -1257,19 +1261,21 @@ async fn setup_database(
         None
     };
 
-    let argon2_params = password::Argon2Params {
-        memory_kib: config.auth.native.password.argon2_memory_kib,
-        iterations: config.auth.native.password.argon2_iterations,
-        parallelism: config.auth.native.password.argon2_parallelism,
-    };
-    create_initial_admin_user(
-        &config.admin_email,
-        config.admin_password.as_deref(),
-        argon2_params,
-        &main.pooled.write(),
-    )
-    .await
-    .map_err(|e| anyhow::anyhow!("Failed to create initial admin user: {}", e))?;
+    if !config.edge.enabled {
+        let argon2_params = password::Argon2Params {
+            memory_kib: config.auth.native.password.argon2_memory_kib,
+            iterations: config.auth.native.password.argon2_iterations,
+            parallelism: config.auth.native.password.argon2_parallelism,
+        };
+        create_initial_admin_user(
+            &config.admin_email,
+            config.admin_password.as_deref(),
+            argon2_params,
+            &main.pooled.write(),
+        )
+        .await
+        .map_err(|e| anyhow::anyhow!("Failed to create initial admin user: {}", e))?;
+    }
 
     if config.continuation.enabled {
         continuation::provision_global_key(&main.pooled.write())
@@ -1277,10 +1283,12 @@ async fn setup_database(
             .map_err(|e| anyhow::anyhow!("Failed to provision continuation key: {}", e))?;
     }
 
-    seed_database(&config.model_sources, &main.pooled.write()).await?;
+    if !config.edge.enabled {
+        seed_database(&config.model_sources, &main.pooled.write()).await?;
+    }
     startup_stage!("db.seed");
 
-    if config.model_provisioning.enabled {
+    if !config.edge.enabled && config.model_provisioning.enabled {
         let catalog = model_provisioning::Catalog::load(&config.model_provisioning.directory)?;
         let overlays = org_overlays::OrgCatalog::load(&config.model_provisioning.org_overlays_directory)?;
         let account_limits = account_limits::AccountLimitsCatalog::load(&config.model_provisioning.account_limits_directory)?;
@@ -1965,8 +1973,9 @@ pub async fn build_router(
     ));
 
     let onwards_router = {
-        let provisioning = &state.current_config().model_provisioning;
-        let statuses = if provisioning.enabled {
+        let cfg = state.current_config();
+        let provisioning = &cfg.model_provisioning;
+        let statuses = if !cfg.edge.enabled && provisioning.enabled {
             let catalog = account_limits::AccountLimitsCatalog::load(&provisioning.account_limits_directory)?;
             account_limits::capacity_refusal_statuses(&state.db.write(), &catalog).await?
         } else {
@@ -2109,6 +2118,21 @@ pub async fn build_router(
         api_key_usage::record_proxy_key_use,
     ));
 
+    let onwards_router =
+        if let Some(keepalive_config) = crate::inference::keepalive::NonStreamingKeepaliveConfig::from_onwards_config(&config.onwards) {
+            tracing::info!(
+                after_secs = keepalive_config.after.as_secs(),
+                interval_secs = keepalive_config.interval.as_secs(),
+                "Non-streaming keep-alive enabled - wiring keepalive layer into onwards stack"
+            );
+            onwards_router.layer(middleware::from_fn_with_state(
+                keepalive_config,
+                crate::inference::keepalive::non_streaming_keepalive_middleware,
+            ))
+        } else {
+            onwards_router
+        };
+
     let onwards_router = onwards_router.layer(middleware::from_fn_with_state(
         state.limiters.inference_body_size,
         crate::inference::body_limit::limit_inference_body,
@@ -2189,6 +2213,11 @@ pub async fn build_router(
         .with_state(state.clone());
 
     let mut router = apply_cors(router, &config.auth.security.cors)?;
+
+    if config.edge.enabled {
+        let edge_state = crate::edge::EdgeMiddlewareState::new(state.config.clone(), state.limiters.inference_body_size);
+        router = router.layer(middleware::from_fn_with_state(edge_state, crate::edge::edge_middleware));
+    }
 
     for (name, value) in security_header_pairs(&config.auth.security.headers)? {
         router = router.layer(SetResponseHeaderLayer::if_not_present(name, value));
@@ -2429,7 +2458,7 @@ pub struct BackgroundServices {
     request_manager: Arc<fusillade_arsenal::PostgresRequestManager<DbPools>>,
     onwards_daemon_id: Option<Uuid>,
     fusillade_write_pool: Option<sqlx_pool_router::DynPools>,
-    task_runner: Arc<tasks::TaskRunner>,
+    task_runner: Option<Arc<tasks::TaskRunner>>,
     is_leader: bool,
     onwards_targets: onwards::target::Targets,
     key_policy_cache: crate::sync::key_policy::KeyPolicyCache,
@@ -2646,6 +2675,23 @@ impl BackgroundServices {
     #[cfg(test)]
     pub async fn flush_api_key_usage(&self, pool: &sqlx::PgPool) -> anyhow::Result<u64> {
         Ok(self.api_key_usage.flush(pool).await?)
+    }
+
+    #[cfg(test)]
+    pub fn is_leader(&self) -> bool {
+        self.is_leader
+    }
+
+    #[cfg(test)]
+    pub fn has_task_runner(&self) -> bool {
+        self.task_runner.is_some()
+    }
+
+    #[cfg(test)]
+    pub fn spawned_task_names(&self) -> Vec<&'static str> {
+        let mut names: Vec<&'static str> = self.task_names.values().copied().collect();
+        names.sort_unstable();
+        names
     }
 }
 
@@ -2977,7 +3023,9 @@ async fn setup_background_services(input: BackgroundServicesInput) -> anyhow::Re
         });
     }
 
-    {
+    let edge_mode = config.edge.enabled;
+
+    if !edge_mode {
         let pending_secrets_pool = dyn_pools.clone();
         let pending_secrets_keystore = keystore.clone();
         let pending_secrets_shutdown = shutdown_token.clone();
@@ -2986,7 +3034,7 @@ async fn setup_background_services(input: BackgroundServicesInput) -> anyhow::Re
         });
     }
 
-    if let Some(file) = config.service_accounts.file.clone() {
+    if !edge_mode && let Some(file) = config.service_accounts.file.clone() {
         let service_accounts_pool = dyn_pools.clone();
         let service_accounts_interval = config.service_accounts.reconcile_interval;
         let service_accounts_shutdown = shutdown_token.clone();
@@ -2997,15 +3045,17 @@ async fn setup_background_services(input: BackgroundServicesInput) -> anyhow::Re
 
     const LEADER_LOCK_ID: i64 = 0x4457_4354_5052_4F42_i64;
 
-    let probe_scheduler =
-        probes::ProbeScheduler::new(dyn_pools.clone(), config.clone(), internal_credentials).with_listener_pool(direct_pools.clone());
-
     let fusillade_pools_for_metrics = sqlx_pool_router::DynPools::new(fusillade_pools.clone());
     drop(fusillade_pools);
 
     let is_leader: bool;
 
-    if !config.background_services.leader_election.enabled {
+    if edge_mode {
+        info!("Edge mode enabled: skipping leader election, probe scheduler, batch daemon, and notification poller");
+        is_leader = false;
+    } else if !config.background_services.leader_election.enabled {
+        let probe_scheduler =
+            probes::ProbeScheduler::new(dyn_pools.clone(), config.clone(), internal_credentials).with_listener_pool(direct_pools.clone());
         info!("Launching without leader election: running as leader");
         is_leader = true;
 
@@ -3070,6 +3120,8 @@ async fn setup_background_services(input: BackgroundServicesInput) -> anyhow::Re
             });
         }
     } else {
+        let probe_scheduler =
+            probes::ProbeScheduler::new(dyn_pools.clone(), config.clone(), internal_credentials).with_listener_pool(direct_pools.clone());
         is_leader = false;
         info!("Starting leader election - will attempt to acquire leadership");
 
@@ -3233,26 +3285,32 @@ async fn setup_background_services(input: BackgroundServicesInput) -> anyhow::Re
         });
     }
 
-    let uw = config.database.underway_pool_settings();
-    let underway_pool = sqlx::postgres::PgPoolOptions::new()
-        .max_connections(uw.max_connections)
-        .min_connections(uw.min_connections)
-        .acquire_timeout(std::time::Duration::from_secs(uw.acquire_timeout_secs))
-        .idle_timeout(if uw.idle_timeout_secs > 0 {
-            Some(std::time::Duration::from_secs(uw.idle_timeout_secs))
-        } else {
-            None
-        })
-        .max_lifetime(if uw.max_lifetime_secs > 0 {
-            Some(std::time::Duration::from_secs(uw.max_lifetime_secs))
-        } else {
-            None
-        })
-        .connect_with(pools.main.direct.write().connect_options().as_ref().clone())
-        .await?;
+    let underway_pool = if !edge_mode {
+        let uw = config.database.underway_pool_settings();
+        Some(
+            sqlx::postgres::PgPoolOptions::new()
+                .max_connections(uw.max_connections)
+                .min_connections(uw.min_connections)
+                .acquire_timeout(std::time::Duration::from_secs(uw.acquire_timeout_secs))
+                .idle_timeout(if uw.idle_timeout_secs > 0 {
+                    Some(std::time::Duration::from_secs(uw.idle_timeout_secs))
+                } else {
+                    None
+                })
+                .max_lifetime(if uw.max_lifetime_secs > 0 {
+                    Some(std::time::Duration::from_secs(uw.max_lifetime_secs))
+                } else {
+                    None
+                })
+                .connect_with(pools.main.direct.write().connect_options().as_ref().clone())
+                .await?,
+        )
+    } else {
+        None
+    };
 
     let batch_sla_metrics = Arc::new(arc_swap::ArcSwap::from_pointee(metrics::batch_sla::Snapshot::default()));
-    if config.enable_metrics && config.background_services.batch_sla_metrics.enabled {
+    if !edge_mode && config.enable_metrics && config.background_services.batch_sla_metrics.enabled {
         let snapshot = batch_sla_metrics.clone();
         let main = db_pools.clone();
         let manager = request_manager.clone();
@@ -3274,11 +3332,13 @@ async fn setup_background_services(input: BackgroundServicesInput) -> anyhow::Re
                 name: "fusillade",
                 pool: fusillade_pools_for_metrics,
             },
-            db::LabeledPool {
-                name: "main_underway",
-                pool: sqlx_pool_router::DynPools::new(underway_pool.clone()),
-            },
         ];
+        if let Some(ref uw_pool) = underway_pool {
+            labeled.push(db::LabeledPool {
+                name: "main_underway",
+                pool: sqlx_pool_router::DynPools::new(uw_pool.clone()),
+            });
+        }
         if pools.main.is_split() {
             labeled.push(db::LabeledPool {
                 name: "main_direct",
@@ -3331,7 +3391,7 @@ async fn setup_background_services(input: BackgroundServicesInput) -> anyhow::Re
     }
 
     let usage_refresh_notify = std::sync::Arc::new(tokio::sync::Notify::new());
-    if config.enable_analytics && config.background_services.usage_refresh.enabled {
+    if !edge_mode && config.enable_analytics && config.background_services.usage_refresh.enabled {
         let daemon_pool = dyn_pools.clone();
         let daemon_config = config.background_services.usage_refresh.clone();
         let daemon_notify = usage_refresh_notify.clone();
@@ -3353,7 +3413,7 @@ async fn setup_background_services(input: BackgroundServicesInput) -> anyhow::Re
         });
     }
 
-    if config.background_services.task_retention.enabled {
+    if !edge_mode && config.background_services.task_retention.enabled {
         let daemon_pool = direct_pools.clone();
         let daemon_config = config.background_services.task_retention.clone();
         let daemon_shutdown = shutdown_token.clone();
@@ -3363,7 +3423,7 @@ async fn setup_background_services(input: BackgroundServicesInput) -> anyhow::Re
         });
     }
 
-    if config.background_services.prompt_cache_retention.enabled {
+    if !edge_mode && config.background_services.prompt_cache_retention.enabled {
         let daemon_pool = direct_pools.clone();
         let daemon_config = config.background_services.prompt_cache_retention.clone();
         let daemon_shutdown = shutdown_token.clone();
@@ -3373,7 +3433,7 @@ async fn setup_background_services(input: BackgroundServicesInput) -> anyhow::Re
         });
     }
 
-    if config.reference_cache.enabled {
+    if !edge_mode && config.reference_cache.enabled {
         let store = crate::reference_cache::ReferenceStore::new(dyn_pools.clone(), config.reference_cache.ttl(), 1);
         let interval = std::time::Duration::from_secs(config.reference_cache.sweep_interval_secs);
         let sweep_shutdown = shutdown_token.clone();
@@ -3384,37 +3444,46 @@ async fn setup_background_services(input: BackgroundServicesInput) -> anyhow::Re
     }
 
     let analytics_writer = if config.enable_analytics {
-        let (batcher, writer) = request_logging::AnalyticsBatcher::new(dyn_pools.clone(), config.clone(), metrics_recorder);
-        let mut batcher = batcher.with_usage_refresh_notify(usage_refresh_notify.clone());
+        if edge_mode && !config.edge.run_analytics_projector {
+            info!("Edge mode enabled: running analytics outbox writer only (projector disabled on edge)");
+            Some(request_logging::batcher::AnalyticsOutboxWriter::new_write_only(dyn_pools.clone()))
+        } else {
+            let (batcher, writer) = request_logging::AnalyticsBatcher::new(dyn_pools.clone(), config.clone(), metrics_recorder);
+            let mut batcher = if !edge_mode {
+                batcher.with_usage_refresh_notify(usage_refresh_notify.clone())
+            } else {
+                batcher
+            };
 
-        let routing_sink_shutdown = tokio_util::sync::CancellationToken::new();
-        if config.request_routing.enabled {
-            let ch_config = config
-                .clickhouse
-                .as_ref()
-                .ok_or_else(|| anyhow::anyhow!("request_routing.enabled requires a clickhouse section"))?;
-            let client = crate::clickhouse::ClickHouseClient::from_config(ch_config)?;
-            let (sink_handle, sink) = crate::clickhouse::ClickHouseSink::<request_logging::routing::RequestRoutingRow>::new(
-                client,
-                request_logging::routing::sink_options(),
-            )?;
-            let sink_shutdown = routing_sink_shutdown.clone();
-            background_tasks.spawn("request-routing-sink", async move {
-                sink.run(sink_shutdown).await;
+            let routing_sink_shutdown = tokio_util::sync::CancellationToken::new();
+            if config.request_routing.enabled {
+                let ch_config = config
+                    .clickhouse
+                    .as_ref()
+                    .ok_or_else(|| anyhow::anyhow!("request_routing.enabled requires a clickhouse section"))?;
+                let client = crate::clickhouse::ClickHouseClient::from_config(ch_config)?;
+                let (sink_handle, sink) = crate::clickhouse::ClickHouseSink::<request_logging::routing::RequestRoutingRow>::new(
+                    client,
+                    request_logging::routing::sink_options(),
+                )?;
+                let sink_shutdown = routing_sink_shutdown.clone();
+                background_tasks.spawn("request-routing-sink", async move {
+                    sink.run(sink_shutdown).await;
+                    Ok(())
+                });
+                batcher = batcher.with_routing_sink(sink_handle);
+                info!("Request routing records enabled");
+            }
+
+            let batcher_shutdown = shutdown_token.clone();
+            background_tasks.spawn("analytics-batcher", async move {
+                let _stop_routing_sink = routing_sink_shutdown.drop_guard();
+                batcher.run(batcher_shutdown).await;
                 Ok(())
             });
-            batcher = batcher.with_routing_sink(sink_handle);
-            info!("Request routing records enabled");
+
+            Some(writer)
         }
-
-        let batcher_shutdown = shutdown_token.clone();
-        background_tasks.spawn("analytics-batcher", async move {
-            let _stop_routing_sink = routing_sink_shutdown.drop_guard();
-            batcher.run(batcher_shutdown).await;
-            Ok(())
-        });
-
-        Some(writer)
     } else {
         None
     };
@@ -3476,22 +3545,28 @@ async fn setup_background_services(input: BackgroundServicesInput) -> anyhow::Re
         }
     };
 
-    let task_state = tasks::TaskState {
-        request_manager: request_manager.clone(),
-        dwctl_pool: dyn_pools.clone(),
-        config: shared_config.clone(),
-        encryption_key: encryption_key.clone(),
-        ingest_file_job: Arc::new(std::sync::OnceLock::new()),
-        activate_batch_job: Arc::new(std::sync::OnceLock::new()),
+    let task_runner = if let Some(underway_pool) = underway_pool {
+        let task_state = tasks::TaskState {
+            request_manager: request_manager.clone(),
+            dwctl_pool: dyn_pools.clone(),
+            config: shared_config.clone(),
+            encryption_key: encryption_key.clone(),
+            ingest_file_job: Arc::new(std::sync::OnceLock::new()),
+            activate_batch_job: Arc::new(std::sync::OnceLock::new()),
+        };
+        let task_runner = Arc::new(tasks::TaskRunner::new(underway_pool, task_state, &config.background_services.task_workers).await?);
+        for (name, handle) in task_runner.start(
+            shutdown_token.clone(),
+            &config.background_services.task_workers,
+            &config.background_services.sync_workers,
+        ) {
+            background_tasks.spawn(name, async move { handle.await.map_err(|e| anyhow::anyhow!("{}", e)) });
+        }
+        Some(task_runner)
+    } else {
+        info!("Edge mode enabled: skipping underway TaskRunner and connection pool");
+        None
     };
-    let task_runner = Arc::new(tasks::TaskRunner::new(underway_pool, task_state, &config.background_services.task_workers).await?);
-    for (name, handle) in task_runner.start(
-        shutdown_token.clone(),
-        &config.background_services.task_workers,
-        &config.background_services.sync_workers,
-    ) {
-        background_tasks.spawn(name, async move { handle.await.map_err(|e| anyhow::anyhow!("{}", e)) });
-    }
 
     let (background_tasks, task_names) = background_tasks.into_parts();
 
@@ -3712,68 +3787,73 @@ impl Application {
         .await?;
 
         startup_stage!("app.background-services");
-        let onwards_daemon_id = uuid::Uuid::new_v4();
-        let fusillade_write_pool = sqlx_pool_router::DynPools::new(pools.fusillade.direct.clone());
-        let daemon_insert_result = sqlx::query(
-            "INSERT INTO daemons (id, hostname, pid, version, config_snapshot, status, started_at, last_heartbeat)
-             VALUES ($1, $2, $3, $4, $5, 'running', NOW(), NOW())",
-        )
-        .bind(onwards_daemon_id)
-        .bind(std::env::var("HOSTNAME").unwrap_or_else(|_| "unknown".to_string()))
-        .bind(std::process::id() as i32)
-        .bind(env!("CARGO_PKG_VERSION"))
-        .bind(serde_json::json!({"type": "onwards"}))
-        .execute(&fusillade_write_pool)
-        .await;
+        let onwards_daemon_id = if config.edge.enabled {
+            uuid::Uuid::nil()
+        } else {
+            let onwards_daemon_id = uuid::Uuid::new_v4();
+            let fusillade_write_pool = sqlx_pool_router::DynPools::new(pools.fusillade.direct.clone());
+            let daemon_insert_result = sqlx::query(
+                "INSERT INTO daemons (id, hostname, pid, version, config_snapshot, status, started_at, last_heartbeat)
+                 VALUES ($1, $2, $3, $4, $5, 'running', NOW(), NOW())",
+            )
+            .bind(onwards_daemon_id)
+            .bind(std::env::var("HOSTNAME").unwrap_or_else(|_| "unknown".to_string()))
+            .bind(std::process::id() as i32)
+            .bind(env!("CARGO_PKG_VERSION"))
+            .bind(serde_json::json!({"type": "onwards"}))
+            .execute(&fusillade_write_pool)
+            .await;
 
-        let daemon_registered = match &daemon_insert_result {
-            Ok(_) => {
-                tracing::info!(daemon_id = %onwards_daemon_id, "Registered onwards as fusillade daemon");
-                bg_services.onwards_daemon_id = Some(onwards_daemon_id);
-                bg_services.fusillade_write_pool = Some(fusillade_write_pool.clone());
-                true
-            }
-            Err(e) => {
-                crate::background_error!(ONWARDS_HEARTBEAT, "registration", Warning, error = %e, "Failed to register onwards daemon (table may not exist yet)");
-                false
-            }
-        };
+            let daemon_registered = match &daemon_insert_result {
+                Ok(_) => {
+                    tracing::info!(daemon_id = %onwards_daemon_id, "Registered onwards as fusillade daemon");
+                    bg_services.onwards_daemon_id = Some(onwards_daemon_id);
+                    bg_services.fusillade_write_pool = Some(fusillade_write_pool.clone());
+                    true
+                }
+                Err(e) => {
+                    crate::background_error!(ONWARDS_HEARTBEAT, "registration", Warning, error = %e, "Failed to register onwards daemon (table may not exist yet)");
+                    false
+                }
+            };
 
-        if daemon_registered {
-            let heartbeat_pool = fusillade_write_pool.clone();
-            let heartbeat_daemon_id = onwards_daemon_id;
-            let heartbeat_shutdown = bg_services.shutdown_token();
-            bg_services.spawn("onwards-daemon-heartbeat", async move {
-                let mut interval = tokio::time::interval(std::time::Duration::from_secs(5));
-                loop {
-                    tokio::select! {
-                        _ = interval.tick() => {
-                            let result = sqlx::query(
-                                "UPDATE daemons SET last_heartbeat = NOW() WHERE id = $1",
-                            )
-                            .bind(heartbeat_daemon_id)
-                            .execute(&heartbeat_pool)
-                            .await;
+            if daemon_registered {
+                let heartbeat_pool = fusillade_write_pool.clone();
+                let heartbeat_daemon_id = onwards_daemon_id;
+                let heartbeat_shutdown = bg_services.shutdown_token();
+                bg_services.spawn("onwards-daemon-heartbeat", async move {
+                    let mut interval = tokio::time::interval(std::time::Duration::from_secs(5));
+                    loop {
+                        tokio::select! {
+                            _ = interval.tick() => {
+                                let result = sqlx::query(
+                                    "UPDATE daemons SET last_heartbeat = NOW() WHERE id = $1",
+                                )
+                                .bind(heartbeat_daemon_id)
+                                .execute(&heartbeat_pool)
+                                .await;
 
-                            if let Err(e) = result {
-                                crate::background_error!(ONWARDS_HEARTBEAT, "heartbeat", Warning, error = %e, "Failed to send onwards daemon heartbeat");
+                                if let Err(e) = result {
+                                    crate::background_error!(ONWARDS_HEARTBEAT, "heartbeat", Warning, error = %e, "Failed to send onwards daemon heartbeat");
+                                }
+                            }
+                            _ = heartbeat_shutdown.cancelled() => {
+                                let _ = sqlx::query(
+                                    "UPDATE daemons SET status = 'dead', stopped_at = NOW() WHERE id = $1",
+                                )
+                                .bind(heartbeat_daemon_id)
+                                .execute(&heartbeat_pool)
+                                .await;
+                                tracing::info!(daemon_id = %heartbeat_daemon_id, "Onwards daemon marked as dead");
+                                break;
                             }
                         }
-                        _ = heartbeat_shutdown.cancelled() => {
-                            let _ = sqlx::query(
-                                "UPDATE daemons SET status = 'dead', stopped_at = NOW() WHERE id = $1",
-                            )
-                            .bind(heartbeat_daemon_id)
-                            .execute(&heartbeat_pool)
-                            .await;
-                            tracing::info!(daemon_id = %heartbeat_daemon_id, "Onwards daemon marked as dead");
-                            break;
-                        }
                     }
-                }
-                Ok(())
-            });
-        }
+                    Ok(())
+                });
+            }
+            onwards_daemon_id
+        };
 
 
         let inference_middleware_state = crate::inference::middleware::InferenceMiddlewareState {
@@ -3826,7 +3906,8 @@ impl Application {
                     .iter()
                     .map(|(model, params)| (model.clone(), params.iter())),
             )
-            .map_err(|error| anyhow::anyhow!("onwards.model_allowed_params: {error}"))?;
+            .map_err(|error| anyhow::anyhow!("onwards.model_allowed_params: {error}"))?
+            .with_cache_salt_models(&config.onwards.cache_salt_models);
         if config.onwards.first_token_timeout_ms > 0 {
             onwards_app_state =
                 onwards_app_state.with_first_token_timeout(std::time::Duration::from_millis(config.onwards.first_token_timeout_ms));
@@ -3841,9 +3922,14 @@ impl Application {
 
         let limiters = limits::Limiters::new(&config.limits);
 
-        let (openrouter_refresh, refresh_task) =
-            openrouter::refresh::ListingRefresher::spawn(shared_config.clone(), bg_services.shutdown_token());
-        bg_services.spawn("openrouter-listing-refresh", refresh_task);
+        let openrouter_refresh = if config.edge.enabled {
+            openrouter::refresh::ListingRefresher::default()
+        } else {
+            let (openrouter_refresh, refresh_task) =
+                openrouter::refresh::ListingRefresher::spawn(shared_config.clone(), bg_services.shutdown_token());
+            bg_services.spawn("openrouter-listing-refresh", refresh_task);
+            openrouter_refresh
+        };
 
         let mut app_state = AppState::builder()
             .db(db_pools.clone())
@@ -3851,7 +3937,7 @@ impl Application {
             .is_leader(bg_services.is_leader)
             .batch_sla_metrics(bg_services.batch_sla_metrics.clone())
             .request_manager(bg_services.request_manager.clone())
-            .task_runner(bg_services.task_runner.clone())
+            .maybe_task_runner(bg_services.task_runner.clone())
             .maybe_outlet_db(outlet_pools.clone())
             .limiters(limiters)
             .key_policy_cache(bg_services.key_policy_cache.clone())

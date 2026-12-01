@@ -2373,6 +2373,7 @@ mod tests {
             heap_profiling: Default::default(),
             keystore: None,
             scheduling: Default::default(),
+            edge: Default::default(),
         };
         crate::seed_database(&config.model_sources, &pool).await.unwrap();
 

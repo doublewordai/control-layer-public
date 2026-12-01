@@ -171,7 +171,8 @@ pub async fn inference_middleware<P: PoolProvider + Clone + Send + Sync + 'stati
     let invalid = |message: &str, code: &'static str, param: &'static str| invalid_request(&parts, Some(model), message, code, param);
     let endpoint = format!("/v1{nested_path}");
 
-    let zdr = crate::inference::zdr::is_zdr_request(&state.key_policy_cache, key_hash.as_ref());
+    let zdr =
+        crate::edge::is_force_zdr(&parts.extensions) || crate::inference::zdr::is_zdr_request(&state.key_policy_cache, key_hash.as_ref());
 
     if let Some(key) = key_hash.as_ref()
         && state
@@ -1120,6 +1121,7 @@ pub(crate) fn strip_scheduling_priority(value: &mut serde_json::Value) -> bool {
     let mut scrubbed = false;
     if let Some(obj) = value.as_object_mut() {
         scrubbed |= obj.shift_remove("priority").is_some();
+        scrubbed |= obj.shift_remove(onwards::serving::NVEXT_CACHE_SALT_FIELD).is_some();
         if let Some(nvext) = obj.get_mut("nvext").and_then(|n| n.as_object_mut()) {
             scrubbed |= onwards::serving::scrub_router_targets(nvext);
             scrubbed |= nvext.shift_remove("agent_hints").is_some();
@@ -1132,6 +1134,12 @@ pub(crate) fn strip_scheduling_priority(value: &mut serde_json::Value) -> bool {
                 }
             }
             scrubbed |= onwards::serving::scrub_billing(nvext);
+            if let Some(salt) = nvext.get(onwards::serving::NVEXT_CACHE_SALT_FIELD)
+                && salt.as_str().is_none_or(str::is_empty)
+            {
+                nvext.shift_remove(onwards::serving::NVEXT_CACHE_SALT_FIELD);
+                scrubbed = true;
+            }
         }
     }
     scrubbed
@@ -1147,12 +1155,13 @@ const NVEXT_WORKER_PIN_KEYS: [&str; 5] = [
 
 const DYNAMO_HEADER_PREFIX: &str = "x-dynamo-";
 
-const DYNAMO_HEADER_ALIASES: [&str; 5] = [
+const DYNAMO_HEADER_ALIASES: [&str; 6] = [
     "x-worker-instance-id",
     "x-prefill-instance-id",
     "x-dp-rank",
     "x-data-parallel-rank",
     "x-prefill-dp-rank",
+    "x-tenant-id",
 ];
 
 fn is_dynamo_header(name: &HeaderName) -> bool {
@@ -1271,6 +1280,7 @@ mod tests {
             ("x-dynamo-some-future-header", "1"),
             ("X-Worker-Instance-Id", "7"),
             ("x-data-parallel-rank", "0"),
+            ("X-Tenant-Id", "spoofed-tenant"),
             ("x-request-id", "keep-me"),
             ("x-dynamo", "not-the-prefix"),
         ] {
@@ -1496,6 +1506,31 @@ mod tests {
         });
         assert!(strip_scheduling_priority(&mut body), "the prices were present and removed");
         assert_eq!(body["nvext"], serde_json::json!({"cache_control": {"enabled": true}}));
+    }
+
+    #[test]
+    fn strip_scheduling_priority_keeps_valid_cache_salt_and_strips_empty_or_non_string() {
+        let mut valid = serde_json::json!({"model": "m", "nvext": {"cache_salt": "eval-step-1"}});
+        assert!(!strip_scheduling_priority(&mut valid));
+        assert_eq!(valid["nvext"]["cache_salt"], "eval-step-1");
+
+        for bad in [
+            serde_json::json!(""),
+            serde_json::json!(123),
+            serde_json::json!(true),
+            serde_json::json!(null),
+            serde_json::json!({}),
+            serde_json::json!([]),
+        ] {
+            let mut body = serde_json::json!({"model": "m", "nvext": {"cache_salt": bad, "cache_control": {"enabled": true}}});
+            assert!(strip_scheduling_priority(&mut body), "invalid cache_salt must be stripped");
+            assert!(body["nvext"].get("cache_salt").is_none());
+            assert_eq!(body["nvext"]["cache_control"]["enabled"], true);
+        }
+
+        let mut top_level = serde_json::json!({"model": "m", "cache_salt": "victim-ns"});
+        assert!(strip_scheduling_priority(&mut top_level));
+        assert!(top_level.get("cache_salt").is_none());
     }
 
     #[test]

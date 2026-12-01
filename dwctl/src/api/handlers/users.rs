@@ -665,8 +665,11 @@ pub async fn build_purge_user_data_job<P: sqlx_pool_router::PoolProvider + Clone
 }
 
 async fn enqueue_purge_user_data<P: PoolProvider>(state: &AppState<P>, user_id: String) {
-    if let Err(e) = state
-        .task_runner
+    let Some(ref task_runner) = state.task_runner else {
+        tracing::debug!(user_id = %user_id, "Task runner disabled on this instance; skipping purge-user-data enqueue");
+        return;
+    };
+    if let Err(e) = task_runner
         .purge_user_data_job
         .enqueue(&PurgeUserDataInput { user_id: user_id.clone() })
         .await

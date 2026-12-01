@@ -41,7 +41,8 @@ use handlers::{models as models_handler, target_message_handler};
 use models::ExtractedModel;
 pub use rejections::RequestIdentity;
 pub use serving::{
-    AccountServing, ProviderKind, ServingClass, ServingClassOutcome, ServingHints, ServingOverlay,
+    AccountServing, ForceSelfHostedOnly, ProviderKind, ServingClass, ServingClassOutcome,
+    ServingHints, ServingOverlay,
 };
 
 pub type ResponseTransformFn = Arc<
@@ -63,6 +64,7 @@ pub struct AppState<T: HttpClient> {
     pub first_token_timeout_exempt_header: Option<String>,
     pub rejected_params: Vec<&'static str>,
     pub model_allowed_params: std::collections::HashMap<String, Vec<&'static str>>,
+    pub cache_salt_models: serving::CacheSaltModels,
     pub inflight_limiter: Arc<dyn inflight::InflightLimiter>,
     pub batch_inflight_enforce: bool,
     pub batch_inflight_limiter: Arc<dyn inflight::InflightLimiter>,
@@ -93,6 +95,7 @@ impl<T: HttpClient> std::fmt::Debug for AppState<T> {
             )
             .field("rejected_params", &self.rejected_params)
             .field("model_allowed_params", &self.model_allowed_params)
+            .field("cache_salt_models", &self.cache_salt_models)
             .field("inflight_limiter", &self.inflight_limiter)
             .field("batch_inflight_enforce", &self.batch_inflight_enforce)
             .field("batch_inflight_limiter", &self.batch_inflight_limiter)
@@ -121,6 +124,7 @@ impl AppState<HyperClient> {
             first_token_timeout_exempt_header: None,
             rejected_params: Vec::new(),
             model_allowed_params: std::collections::HashMap::new(),
+            cache_salt_models: serving::CacheSaltModels::Disabled,
             inflight_limiter: Arc::new(inflight::LocalInflightLimiter::default()),
             batch_inflight_enforce: false,
             batch_inflight_limiter: Arc::new(inflight::LocalInflightLimiter::default()),
@@ -142,6 +146,7 @@ impl<T: HttpClient> AppState<T> {
             first_token_timeout_exempt_header: None,
             rejected_params: Vec::new(),
             model_allowed_params: std::collections::HashMap::new(),
+            cache_salt_models: serving::CacheSaltModels::Disabled,
             inflight_limiter: Arc::new(inflight::LocalInflightLimiter::default()),
             batch_inflight_enforce: false,
             batch_inflight_limiter: Arc::new(inflight::LocalInflightLimiter::default()),
@@ -218,6 +223,19 @@ impl<T: HttpClient> AppState<T> {
                 .model_allowed_params
                 .get(model)
                 .is_some_and(|allowed| allowed.contains(&param))
+    }
+
+    pub fn with_cache_salt_models<I, S>(mut self, models: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        self.cache_salt_models = serving::CacheSaltModels::from_config(models);
+        self
+    }
+
+    pub fn allows_cache_salt(&self, model: &str) -> bool {
+        self.cache_salt_models.allows(model)
     }
 
     pub fn with_inflight_limiter(mut self, limiter: Arc<dyn inflight::InflightLimiter>) -> Self {

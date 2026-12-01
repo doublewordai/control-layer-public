@@ -8,6 +8,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use futures::StreamExt;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use tracing::{debug, warn};
 
 use super::serving_name::ServingName;
@@ -50,6 +51,7 @@ pub async fn outbound_request_middleware(State(cfg): State<OutboundConfig>, requ
 
     let path = parts.uri.path();
     let stream_usage = path.ends_with("/completions");
+    let cache_salt_eligible = supports_cache_salt(path);
     if parts.method != axum::http::Method::POST {
         let _ = crate::inference::ParsedJsonBody::take_from(&mut parts.extensions);
         let _ = super::latency::PreOnwardsTiming::take_from(&mut parts.extensions);
@@ -75,7 +77,7 @@ pub async fn outbound_request_middleware(State(cfg): State<OutboundConfig>, requ
     };
     super::latency::PreOnwardsTiming::record_body_read_if_unset(&mut parts.extensions, fallback_entered_at, read_start.elapsed());
 
-    let (edited, model) = match parsed {
+    let (edited, model, salt_inputs) = match parsed {
         Some(mut value) => {
             let result = transform_value(&mut value, force_stream, stream_usage);
             drop(value);
@@ -89,6 +91,19 @@ pub async fn outbound_request_middleware(State(cfg): State<OutboundConfig>, requ
         parts.extensions.insert(prices.to_billing());
     }
     let prices = parts.extensions.get::<onwards::serving::BillingPrices>().copied();
+
+    if cache_salt_eligible
+        && parts.extensions.get::<onwards::serving::CacheSalt>().is_none()
+        && let Some(account_id) = resolve_account_id(&cfg, &parts)
+        && let Some(salt) = compute_cache_salt(
+            &account_id.to_string(),
+            salt_inputs.prompt_cache_key.as_deref(),
+            salt_inputs.caller_salt.as_deref(),
+        )
+    {
+        parts.extensions.insert(salt);
+    }
+    let cache_salt = parts.extensions.get::<onwards::serving::CacheSalt>().cloned();
 
     let timing = super::latency::PreOnwardsTiming::take_from(&mut parts.extensions);
     let metric_model = model.as_deref().and_then(|requested| {
@@ -120,7 +135,59 @@ pub async fn outbound_request_middleware(State(cfg): State<OutboundConfig>, requ
     if let Some(prices) = prices {
         response.extensions_mut().insert(prices);
     }
+    if let Some(cache_salt) = cache_salt {
+        response.extensions_mut().insert(cache_salt);
+    }
     response
+}
+
+fn supports_cache_salt(path: &str) -> bool {
+    path.ends_with("/completions") || path.ends_with("/responses") || path.ends_with("/messages")
+}
+
+const CACHE_SALT_DOMAIN: &[u8] = b"dw-cache-salt-v1";
+
+fn hash_optional_field(hasher: &mut Sha256, value: Option<&str>) {
+    match value.filter(|s| !s.is_empty()) {
+        Some(s) => {
+            hasher.update([1u8]);
+            hasher.update((s.len() as u64).to_be_bytes());
+            hasher.update(s.as_bytes());
+        }
+        None => {
+            hasher.update([0u8]);
+        }
+    }
+}
+
+pub(crate) fn compute_cache_salt(
+    account_id: &str,
+    prompt_cache_key: Option<&str>,
+    caller_salt: Option<&str>,
+) -> Option<onwards::serving::CacheSalt> {
+    if account_id.is_empty() {
+        return None;
+    }
+    let mut hasher = Sha256::new();
+    hasher.update((CACHE_SALT_DOMAIN.len() as u64).to_be_bytes());
+    hasher.update(CACHE_SALT_DOMAIN);
+    hasher.update((account_id.len() as u64).to_be_bytes());
+    hasher.update(account_id.as_bytes());
+    hash_optional_field(&mut hasher, prompt_cache_key);
+    hash_optional_field(&mut hasher, caller_salt);
+    onwards::serving::CacheSalt::new(hex::encode(hasher.finalize()))
+}
+
+fn resolve_account_id(cfg: &OutboundConfig, parts: &axum::http::request::Parts) -> Option<crate::types::UserId> {
+    let api_key = super::rejections::api_key(parts.uri.path(), &parts.headers);
+    let key = crate::auth::internal_credential::presented_key_hash(&parts.extensions, api_key)?;
+    cfg.key_policy.account_id(&key)
+}
+
+#[derive(Default)]
+struct CacheSaltInputs {
+    prompt_cache_key: Option<String>,
+    caller_salt: Option<String>,
 }
 
 fn unit_prices(cfg: &OutboundConfig, parts: &axum::http::request::Parts, requested: &str) -> Option<crate::pricing::UnitPrices> {
@@ -142,23 +209,48 @@ fn unit_prices(cfg: &OutboundConfig, parts: &axum::http::request::Parts, request
     cfg.key_policy.unit_prices(&key, &query)
 }
 
-fn transform(bytes: &Bytes, force_stream: bool, stream_usage: bool) -> (Option<Vec<u8>>, Option<String>) {
+fn transform(bytes: &Bytes, force_stream: bool, stream_usage: bool) -> (Option<Vec<u8>>, Option<String>, CacheSaltInputs) {
     let Some(mut value) = serde_json::from_slice::<Value>(bytes).ok() else {
-        return (None, None);
+        return (None, None, CacheSaltInputs::default());
     };
     transform_value(&mut value, force_stream, stream_usage)
 }
 
-fn transform_value(value: &mut Value, force_stream: bool, stream_usage: bool) -> (Option<Vec<u8>>, Option<String>) {
+fn transform_value(value: &mut Value, force_stream: bool, stream_usage: bool) -> (Option<Vec<u8>>, Option<String>, CacheSaltInputs) {
     let Some(obj) = value.as_object_mut() else {
-        return (None, None);
+        return (None, None, CacheSaltInputs::default());
     };
     let model = obj.get("model").and_then(Value::as_str).map(str::to_owned);
+    let prompt_cache_key = obj
+        .get("prompt_cache_key")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned);
+    let caller_salt = obj
+        .get(onwards::serving::NVEXT_FIELD)
+        .and_then(Value::as_object)
+        .and_then(|nvext| nvext.get(onwards::serving::NVEXT_CACHE_SALT_FIELD))
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned);
+    let salt_inputs = CacheSaltInputs {
+        prompt_cache_key,
+        caller_salt,
+    };
     let mut changed = false;
 
-    if let Some(nvext) = obj.get_mut("nvext").and_then(Value::as_object_mut) {
+    changed |= obj.shift_remove(onwards::serving::NVEXT_CACHE_SALT_FIELD).is_some();
+    let mut remove_empty_nvext = false;
+    if let Some(nvext) = obj.get_mut(onwards::serving::NVEXT_FIELD).and_then(Value::as_object_mut) {
         changed |= onwards::serving::scrub_router_targets(nvext);
         changed |= onwards::serving::scrub_billing(nvext);
+        if onwards::serving::scrub_cache_salt(nvext) {
+            changed = true;
+            remove_empty_nvext = nvext.is_empty();
+        }
+    }
+    if remove_empty_nvext {
+        obj.shift_remove(onwards::serving::NVEXT_FIELD);
     }
 
     let request_streaming = obj.get("stream").and_then(Value::as_bool) == Some(true) || force_stream;
@@ -181,7 +273,7 @@ fn transform_value(value: &mut Value, force_stream: bool, stream_usage: bool) ->
     }
 
     let edited = if changed { serde_json::to_vec(value).ok() } else { None };
-    (edited, model)
+    (edited, model, salt_inputs)
 }
 
 async fn reassemble_stream(response: Response, timeouts: StreamTimeouts) -> Response {
@@ -814,5 +906,172 @@ mod tests {
         let out: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(out["parsed_extension_present"], false);
         assert_eq!(out["body"]["stream_options"]["include_usage"], true);
+    }
+
+    #[test]
+    fn compute_cache_salt_is_deterministic_scoped_and_collision_resistant() {
+        assert!(compute_cache_salt("", Some("k"), Some("s")).is_none());
+
+        let base = compute_cache_salt("acct-a", None, None).unwrap();
+        assert_eq!(base.as_str().len(), 64);
+        assert!(base.as_str().bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+
+        assert_eq!(base, compute_cache_salt("acct-a", None, None).unwrap());
+
+        assert_eq!(base, compute_cache_salt("acct-a", Some(""), Some("")).unwrap());
+
+        let other_acct = compute_cache_salt("acct-b", None, None).unwrap();
+        let with_pck = compute_cache_salt("acct-a", Some("sess-1"), None).unwrap();
+        let other_pck = compute_cache_salt("acct-a", Some("sess-2"), None).unwrap();
+        let with_caller = compute_cache_salt("acct-a", None, Some("step-1")).unwrap();
+        let other_caller = compute_cache_salt("acct-a", None, Some("step-2")).unwrap();
+        let other_acct_same_caller = compute_cache_salt("acct-b", None, Some("step-1")).unwrap();
+
+        let distinct = [
+            &base,
+            &other_acct,
+            &with_pck,
+            &other_pck,
+            &with_caller,
+            &other_caller,
+            &other_acct_same_caller,
+        ];
+        let unique: std::collections::HashSet<&str> = distinct.iter().map(|s| s.as_str()).collect();
+        assert_eq!(unique.len(), distinct.len(), "all distinct inputs must hash distinctly");
+
+        assert_ne!(compute_cache_salt("a:b", None, None), compute_cache_salt("a", Some("b"), None));
+        assert_ne!(compute_cache_salt("a\0b", None, None), compute_cache_salt("a", Some("b"), None));
+        assert_ne!(
+            compute_cache_salt("acct", Some("ab"), Some("c")),
+            compute_cache_salt("acct", Some("a"), Some("bc"))
+        );
+        assert_ne!(
+            compute_cache_salt("acct", Some("x"), None),
+            compute_cache_salt("acct", None, Some("x"))
+        );
+        assert_ne!(
+            compute_cache_salt("acct-attacker", None, Some("acct-victim")),
+            compute_cache_salt("acct-victim", None, None)
+        );
+    }
+
+    #[tokio::test]
+    async fn outbound_middleware_attaches_cache_salt_and_scrubs_top_level_and_nvext() {
+        use crate::db::models::api_keys::ApiKeyPurpose;
+        use crate::sync::key_policy::{KeyBilling, KeyPolicy, KeyPolicyCache};
+        use axum::{Router, routing::post};
+        use tower::ServiceExt;
+
+        let account = uuid::Uuid::new_v4();
+        let key_policy = KeyPolicyCache::from_policies([(
+            "sk-acct".to_string(),
+            KeyPolicy {
+                billing: Some(KeyBilling {
+                    account,
+                    purpose: ApiKeyPurpose::Realtime,
+                }),
+                ..Default::default()
+            },
+        )]);
+
+        let next = |request: Request| async move {
+            let salt = request
+                .extensions()
+                .get::<onwards::serving::CacheSalt>()
+                .map(|s| s.as_str().to_string());
+            let body = axum::body::to_bytes(request.into_body(), usize::MAX).await.unwrap();
+            axum::Json(serde_json::json!({
+                "salt": salt,
+                "body": serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
+            }))
+        };
+        let cfg = OutboundConfig { key_policy, ..config() };
+        let app = Router::new()
+            .route("/chat/completions", post(next))
+            .route("/completions", post(next))
+            .route("/embeddings", post(next))
+            .layer(axum::middleware::from_fn_with_state(cfg, outbound_request_middleware));
+
+        let req = Request::builder()
+            .method("POST")
+            .uri("/chat/completions")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::AUTHORIZATION, "Bearer sk-acct")
+            .body(Body::from(
+                serde_json::json!({
+                    "model": "vllm-model",
+                    "messages": [],
+                    "user": "alice",
+                    "prompt_cache_key": "sess-1",
+                    "cache_salt": "top-level-spoof",
+                    "nvext": {"cache_salt": "eval-step-3"}
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let resp = app.clone().oneshot(req).await.unwrap();
+        let expected = compute_cache_salt(&account.to_string(), Some("sess-1"), Some("eval-step-3")).unwrap();
+        assert_eq!(resp.extensions().get::<onwards::serving::CacheSalt>(), Some(&expected));
+        let out: serde_json::Value = serde_json::from_slice(&axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap()).unwrap();
+        assert_eq!(out["salt"], expected.as_str());
+        assert!(out["body"].get("cache_salt").is_none(), "top-level cache_salt must be scrubbed");
+        assert!(
+            out["body"].get("nvext").is_none(),
+            "empty nvext after scrubbing cache_salt is dropped"
+        );
+
+        let req = Request::builder()
+            .method("POST")
+            .uri("/chat/completions")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::AUTHORIZATION, "Bearer sk-uncached")
+            .body(Body::from(
+                serde_json::json!({
+                    "model": "vllm-model",
+                    "messages": [],
+                    "cache_salt": "victim-ns",
+                    "nvext": {"cache_salt": "victim-ns"}
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let resp = app.clone().oneshot(req).await.unwrap();
+        assert!(resp.extensions().get::<onwards::serving::CacheSalt>().is_none());
+        let out: serde_json::Value = serde_json::from_slice(&axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap()).unwrap();
+        assert!(out["salt"].is_null());
+        assert!(out["body"].get("cache_salt").is_none());
+        assert!(out["body"].get("nvext").is_none());
+
+        let req = Request::builder()
+            .method("POST")
+            .uri("/embeddings")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::AUTHORIZATION, "Bearer sk-acct")
+            .body(Body::from(
+                serde_json::json!({"model": "vllm-model", "input": "hi", "cache_salt": "raw", "nvext": {"cache_salt": "raw"}}).to_string(),
+            ))
+            .unwrap();
+        let resp = app.clone().oneshot(req).await.unwrap();
+        assert!(resp.extensions().get::<onwards::serving::CacheSalt>().is_none());
+        let out: serde_json::Value = serde_json::from_slice(&axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap()).unwrap();
+        assert!(out["salt"].is_null());
+        assert!(out["body"].get("cache_salt").is_none());
+        assert!(out["body"].get("nvext").is_none());
+
+        let carried = onwards::serving::CacheSalt::new("f".repeat(64)).unwrap();
+        let mut req = Request::builder()
+            .method("POST")
+            .uri("/completions")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::AUTHORIZATION, "Bearer sk-acct")
+            .body(Body::from(
+                serde_json::json!({"model": "vllm-model", "prompt": [1, 2, 3]}).to_string(),
+            ))
+            .unwrap();
+        req.extensions_mut().insert(carried.clone());
+        let resp = app.oneshot(req).await.unwrap();
+        assert_eq!(resp.extensions().get::<onwards::serving::CacheSalt>(), Some(&carried));
+        let out: serde_json::Value = serde_json::from_slice(&axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap()).unwrap();
+        assert_eq!(out["salt"], carried.as_str());
     }
 }

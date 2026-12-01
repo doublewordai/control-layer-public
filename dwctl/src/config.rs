@@ -103,6 +103,185 @@ pub struct Config {
     pub heap_profiling: crate::profiling::HeapProfilingConfig,
     #[serde(default)]
     pub scheduling: SchedulingConfig,
+    #[serde(default)]
+    pub edge: EdgeConfig,
+}
+
+pub const DEFAULT_EDGE_PROXY_CONNECT_TIMEOUT_SECS: u64 = 10;
+pub const DEFAULT_EDGE_PROXY_READ_TIMEOUT_SECS: u64 = 3900;
+pub const DEFAULT_EDGE_PROXY_TIMEOUT_SECS: u64 = 4200;
+pub const DEFAULT_EDGE_PROXY_MAX_BODY_BYTES: u64 = 536_870_912;
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct EdgeConfig {
+    pub enabled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub primary_url: Option<Url>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub primary_host: Option<String>,
+    pub proxy_connect_timeout_secs: u64,
+    pub proxy_read_timeout_secs: u64,
+    pub proxy_timeout_secs: u64,
+    pub proxy_max_body_bytes: u64,
+    pub local_models: Vec<String>,
+    pub run_analytics_projector: bool,
+    pub default_host_policy: EdgeHostPolicy,
+    pub hosts: HashMap<String, EdgeHostPolicy>,
+}
+
+impl Default for EdgeConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            primary_url: None,
+            primary_host: None,
+            proxy_connect_timeout_secs: DEFAULT_EDGE_PROXY_CONNECT_TIMEOUT_SECS,
+            proxy_read_timeout_secs: DEFAULT_EDGE_PROXY_READ_TIMEOUT_SECS,
+            proxy_timeout_secs: DEFAULT_EDGE_PROXY_TIMEOUT_SECS,
+            proxy_max_body_bytes: DEFAULT_EDGE_PROXY_MAX_BODY_BYTES,
+            local_models: Vec::new(),
+            run_analytics_projector: false,
+            default_host_policy: EdgeHostPolicy::default(),
+            hosts: HashMap::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct EdgeHostPolicy {
+    pub proxy_to_primary: bool,
+    pub force_zdr: bool,
+    pub self_hosted_only: bool,
+}
+
+pub fn normalize_host_header(raw: &str) -> String {
+    let trimmed = raw.trim();
+    let host_only = if let Some(rest) = trimmed.strip_prefix('[') {
+        match rest.find(']') {
+            Some(end) => &trimmed[..=end + 1],
+            None => trimmed,
+        }
+    } else if let Some((host, _port)) = trimmed.rsplit_once(':') {
+        if host.contains(':') { trimmed } else { host }
+    } else {
+        trimmed
+    };
+    host_only.trim_end_matches('.').to_ascii_lowercase()
+}
+
+fn validate_edge_hostname(field: &str, raw_host: &str) -> Result<(), String> {
+    if raw_host.is_empty() || raw_host != raw_host.trim() || raw_host.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err(format!("{field} contains an invalid hostname {raw_host:?}"));
+    }
+    if raw_host.contains('/') {
+        return Err(format!("{field} {raw_host:?} must be a hostname, not a URL or path"));
+    }
+    let is_bracketed_ipv6 = raw_host.starts_with('[') && raw_host.ends_with(']');
+    if raw_host.contains(':') && !is_bracketed_ipv6 {
+        return Err(format!("{field} {raw_host:?} must not include a port"));
+    }
+    if raw_host.ends_with('.') {
+        return Err(format!("{field} {raw_host:?} must not include a trailing dot"));
+    }
+    Ok(())
+}
+
+fn validate_edge_host_policy(label: &str, policy: &EdgeHostPolicy) -> Result<(), String> {
+    if policy.proxy_to_primary && (policy.force_zdr || policy.self_hosted_only) {
+        return Err(format!(
+            "{label} cannot combine proxy_to_primary: true with force_zdr: true or self_hosted_only: true"
+        ));
+    }
+    Ok(())
+}
+
+impl EdgeConfig {
+    pub fn validate(&self) -> Result<(), String> {
+        if let Some(url) = &self.primary_url {
+            if !matches!(url.scheme(), "http" | "https") {
+                return Err(format!("edge.primary_url must use http or https scheme, not {:?}", url.scheme()));
+            }
+            if url.host_str().is_none() {
+                return Err("edge.primary_url must include a host".to_string());
+            }
+        }
+
+        if let Some(ref primary_host) = self.primary_host {
+            validate_edge_hostname("edge.primary_host", primary_host)?;
+        }
+
+        validate_edge_host_policy("edge.default_host_policy", &self.default_host_policy)?;
+
+        let mut seen = std::collections::HashSet::with_capacity(self.hosts.len());
+        for (raw_host, policy) in &self.hosts {
+            validate_edge_hostname("edge.hosts key", raw_host)?;
+            validate_edge_host_policy(&format!("edge.hosts.{raw_host:?}"), policy)?;
+            let lowered = raw_host.to_ascii_lowercase();
+            if !seen.insert(lowered) {
+                return Err(format!(
+                    "edge.hosts contains duplicate host entries differing only by case: {raw_host:?}"
+                ));
+            }
+        }
+
+        if self.enabled {
+            let needs_primary = self.default_host_policy.proxy_to_primary || self.hosts.values().any(|p| p.proxy_to_primary);
+            if needs_primary && self.primary_url.is_none() {
+                return Err(
+                    "edge.enabled is true and at least one host has proxy_to_primary enabled, but edge.primary_url is not set".to_string(),
+                );
+            }
+            if self.proxy_connect_timeout_secs == 0 {
+                return Err("edge.proxy_connect_timeout_secs must be greater than 0".to_string());
+            }
+            if self.proxy_read_timeout_secs == 0 {
+                return Err("edge.proxy_read_timeout_secs must be greater than 0".to_string());
+            }
+            if self.proxy_timeout_secs == 0 {
+                return Err("edge.proxy_timeout_secs must be greater than 0".to_string());
+            }
+            if self.proxy_max_body_bytes == 0 {
+                return Err("edge.proxy_max_body_bytes must be greater than 0".to_string());
+            }
+        }
+
+        Ok(())
+    }
+
+    pub fn normalize(&mut self) {
+        if self.hosts.keys().any(|k| k.bytes().any(|b| b.is_ascii_uppercase())) {
+            let normalized = std::mem::take(&mut self.hosts)
+                .into_iter()
+                .map(|(k, v)| (k.to_ascii_lowercase(), v))
+                .collect();
+            self.hosts = normalized;
+        }
+    }
+
+    pub fn resolve_host_policy(&self, host_header: Option<&str>) -> &EdgeHostPolicy {
+        let Some(raw) = host_header else {
+            return &self.default_host_policy;
+        };
+        let normalized = normalize_host_header(raw);
+        if let Some(policy) = self.hosts.get(&normalized) {
+            return policy;
+        }
+        self.hosts
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(&normalized))
+            .map(|(_, v)| v)
+            .unwrap_or(&self.default_host_policy)
+    }
+
+    pub fn is_local_model(&self, model: &str) -> bool {
+        if self.local_models.is_empty() {
+            return true;
+        }
+        let base = crate::inference::serving_name::split_served(model).0;
+        self.local_models.iter().any(|local| local == model || local == base)
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -958,6 +1137,9 @@ pub struct OnwardsConfig {
     pub first_token_timeout_ms: u64,
     pub rejected_params: Vec<String>,
     pub model_allowed_params: std::collections::BTreeMap<String, Vec<String>>,
+    pub non_streaming_keepalive_after_secs: Option<u64>,
+    pub non_streaming_keepalive_interval_secs: u64,
+    pub cache_salt_models: Vec<String>,
 }
 
 impl Default for OnwardsConfig {
@@ -971,6 +1153,9 @@ impl Default for OnwardsConfig {
             first_token_timeout_ms: 20_000,
             rejected_params: Vec::new(),
             model_allowed_params: std::collections::BTreeMap::new(),
+            non_streaming_keepalive_after_secs: None,
+            non_streaming_keepalive_interval_secs: 30,
+            cache_salt_models: Vec::new(),
         }
     }
 }
@@ -2283,6 +2468,7 @@ impl Default for Config {
             continuation: ContinuationConfig::default(),
             heap_profiling: crate::profiling::HeapProfilingConfig::default(),
             scheduling: SchedulingConfig::default(),
+            edge: EdgeConfig::default(),
         }
     }
 }
@@ -2532,6 +2718,7 @@ impl Config {
         }
 
         config.validate().map_err(|e| figment::Error::from(e.to_string()))?;
+        config.edge.normalize();
         Ok(config)
     }
 
@@ -2603,6 +2790,34 @@ impl Config {
                 operation: format!("Config validation: onwards.model_allowed_params.{model} names an unknown parameter: {name}"),
             });
         }
+        if self.onwards.non_streaming_keepalive_after_secs == Some(0) {
+            return Err(Error::Internal {
+                operation:
+                    "Config validation: onwards.non_streaming_keepalive_after_secs must be greater than zero when set (omit or set to null to disable)"
+                        .to_string(),
+            });
+        }
+        if self.onwards.non_streaming_keepalive_after_secs.is_some() && self.onwards.non_streaming_keepalive_interval_secs == 0 {
+            return Err(Error::Internal {
+                operation:
+                    "Config validation: onwards.non_streaming_keepalive_interval_secs must be greater than zero when onwards.non_streaming_keepalive_after_secs is set"
+                        .to_string(),
+            });
+        }
+        for model in &self.onwards.cache_salt_models {
+            if model.trim().is_empty() {
+                return Err(Error::Internal {
+                    operation: "Config validation: onwards.cache_salt_models entries must not be empty".to_string(),
+                });
+            }
+            if model.contains(crate::inference::serving_name::CLASS_SEPARATOR) {
+                return Err(Error::Internal {
+                    operation: format!(
+                        "Config validation: onwards.cache_salt_models entry '{model}' names a serving class; key by the model alias, which covers its classes"
+                    ),
+                });
+            }
+        }
         if let Some(datacenter) = self
             .integrations
             .openrouter
@@ -2665,6 +2880,17 @@ impl Config {
                 operation: format!("Config validation: {error}"),
             });
         }
+        if let Err(error) = self.edge.validate() {
+            return Err(Error::Internal {
+                operation: format!("Config validation: {error}"),
+            });
+        }
+        if self.edge.enabled && self.migrations.mode != MigrationsMode::Check {
+            return Err(Error::Internal {
+                operation: "Config validation: edge.enabled requires migrations.mode: check (edge pods must not run schema migrations)"
+                    .to_string(),
+            });
+        }
         if self.background_services.batch_daemon.retention.expire_files
             || self.background_services.batch_daemon.retention.terminal_batch_seconds.is_some()
         {
@@ -2675,7 +2901,8 @@ impl Config {
         }
         let retention_enabled = self.background_services.batch_daemon.retention.is_enabled();
         let daemon = &self.background_services.batch_daemon;
-        let owns_archive_maintenance = !matches!(daemon.mode, DaemonMode::RequestOnly) && daemon.enabled != DaemonEnabled::Never;
+        let owns_archive_maintenance =
+            !self.edge.enabled && !matches!(daemon.mode, DaemonMode::RequestOnly) && daemon.enabled != DaemonEnabled::Never;
         let batchless_policy_configured = !daemon.retention.batchless_seconds_by_service_tier.is_empty();
         let batchless_movement_enabled = daemon.batchless_archive_sweep_enabled || daemon.batchless_archive_backfill_enabled;
         if owns_archive_maintenance
@@ -3370,6 +3597,25 @@ openrouter:
     }
 
     #[test]
+    fn cache_salt_models_validates_aliases_and_wildcard() {
+        let mut config = Config::default();
+        config.secret_key = Some("test-secret-key".to_string());
+        config.onwards.cache_salt_models = vec!["Qwen/Qwen3-VL-30B".to_string(), "*".to_string()];
+        config.validate().unwrap();
+
+        config.onwards.cache_salt_models = vec!["   ".to_string()];
+        let err = config.validate().unwrap_err().to_string();
+        assert!(err.contains("onwards.cache_salt_models entries must not be empty"), "{err}");
+
+        config.onwards.cache_salt_models = vec!["example/model:fast".to_string()];
+        let err = config.validate().unwrap_err().to_string();
+        assert!(
+            err.contains("onwards.cache_salt_models entry 'example/model:fast' names a serving class"),
+            "{err}"
+        );
+    }
+
+    #[test]
     fn scheduled_file_and_batch_retention_fail_closed() {
         let mut config = Config::default();
         config.background_services.batch_daemon.retention.expire_files = true;
@@ -3790,6 +4036,36 @@ auth:
         assert_eq!(defaults.sse_buffer_limit, 65536);
         let configured: OnwardsConfig = serde_json::from_str(r#"{"sse_buffer_limit":1048576}"#).unwrap();
         assert_eq!(configured.sse_buffer_limit, 1048576);
+    }
+
+    #[test]
+    fn test_onwards_non_streaming_keepalive_config() {
+        let defaults: OnwardsConfig = serde_json::from_str("{}").unwrap();
+        assert_eq!(defaults.non_streaming_keepalive_after_secs, None);
+        assert_eq!(defaults.non_streaming_keepalive_interval_secs, 30);
+
+        let configured: OnwardsConfig =
+            serde_json::from_str(r#"{"non_streaming_keepalive_after_secs":60,"non_streaming_keepalive_interval_secs":15}"#).unwrap();
+        assert_eq!(configured.non_streaming_keepalive_after_secs, Some(60));
+        assert_eq!(configured.non_streaming_keepalive_interval_secs, 15);
+
+        let mut config = Config::default();
+        config.auth.native.enabled = false;
+        config.auth.proxy_header.enabled = true;
+        assert!(config.validate().is_ok());
+
+        config.onwards.non_streaming_keepalive_after_secs = Some(60);
+        config.onwards.non_streaming_keepalive_interval_secs = 30;
+        assert!(config.validate().is_ok());
+
+        config.onwards.non_streaming_keepalive_after_secs = Some(0);
+        let err = config.validate().unwrap_err().to_string();
+        assert!(err.contains("non_streaming_keepalive_after_secs"), "unexpected error: {err}");
+
+        config.onwards.non_streaming_keepalive_after_secs = Some(60);
+        config.onwards.non_streaming_keepalive_interval_secs = 0;
+        let err = config.validate().unwrap_err().to_string();
+        assert!(err.contains("non_streaming_keepalive_interval_secs"), "unexpected error: {err}");
     }
 
     #[test]
@@ -5375,6 +5651,387 @@ background_services:
                 "unexpected error: {err}"
             );
 
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn test_edge_config_defaults_disabled_and_validates() {
+        Jail::expect_with(|jail| {
+            jail.create_file(
+                "test.yaml",
+                r#"
+secret_key: "test-secret-key"
+"#,
+            )?;
+            let config = Config::load(&Args {
+                config: "test.yaml".into(),
+                validate: false,
+            })?;
+            assert!(!config.edge.enabled);
+            assert!(config.edge.primary_url.is_none());
+            assert!(config.edge.primary_host.is_none());
+            assert_eq!(config.edge.proxy_connect_timeout_secs, DEFAULT_EDGE_PROXY_CONNECT_TIMEOUT_SECS);
+            assert_eq!(config.edge.proxy_read_timeout_secs, DEFAULT_EDGE_PROXY_READ_TIMEOUT_SECS);
+            assert_eq!(config.edge.proxy_timeout_secs, DEFAULT_EDGE_PROXY_TIMEOUT_SECS);
+            assert_eq!(config.edge.proxy_max_body_bytes, DEFAULT_EDGE_PROXY_MAX_BODY_BYTES);
+            assert!(config.edge.local_models.is_empty());
+            assert!(!config.edge.run_analytics_projector);
+            assert!(config.edge.hosts.is_empty());
+            assert_eq!(config.edge.default_host_policy, EdgeHostPolicy::default());
+            assert!(config.edge.is_local_model("any-model"));
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn test_edge_config_parses_hosts_normalizes_case_and_resolves_policies() {
+        Jail::expect_with(|jail| {
+            jail.create_file(
+                "test.yaml",
+                r#"
+secret_key: "test-secret-key"
+migrations:
+  mode: check
+edge:
+  enabled: true
+  primary_url: "https://primary.example.internal:8443"
+  primary_host: "api.example.com"
+  local_models:
+    - "acme/model-a"
+  hosts:
+    Api.Example.COM:
+      proxy_to_primary: true
+      force_zdr: false
+      self_hosted_only: false
+    api.regional.example.com:
+      proxy_to_primary: false
+      force_zdr: true
+      self_hosted_only: true
+"#,
+            )?;
+            let config = Config::load(&Args {
+                config: "test.yaml".into(),
+                validate: false,
+            })?;
+            assert!(config.edge.enabled);
+            assert_eq!(
+                config.edge.primary_url.as_ref().map(Url::as_str),
+                Some("https://primary.example.internal:8443/")
+            );
+            assert_eq!(config.edge.primary_host.as_deref(), Some("api.example.com"));
+            assert!(config.edge.is_local_model("acme/model-a"));
+            assert!(config.edge.is_local_model("acme/model-a:fast"));
+            assert!(!config.edge.is_local_model("acme/model-b"));
+
+            let proxy_host = config.edge.resolve_host_policy(Some("API.EXAMPLE.COM:443"));
+            assert!(proxy_host.proxy_to_primary);
+            assert!(!proxy_host.force_zdr);
+            assert!(!proxy_host.self_hosted_only);
+
+            let strict_host = config.edge.resolve_host_policy(Some("api.regional.example.com"));
+            assert!(!strict_host.proxy_to_primary);
+            assert!(strict_host.force_zdr);
+            assert!(strict_host.self_hosted_only);
+
+            let trailing_dot_host = config.edge.resolve_host_policy(Some("api.regional.example.com."));
+            assert!(!trailing_dot_host.proxy_to_primary);
+            assert!(trailing_dot_host.force_zdr);
+            assert!(trailing_dot_host.self_hosted_only);
+
+            let trailing_dot_port = config.edge.resolve_host_policy(Some("API.REGIONAL.EXAMPLE.COM.:443"));
+            assert!(trailing_dot_port.force_zdr);
+            assert!(trailing_dot_port.self_hosted_only);
+
+            let unknown_host = config.edge.resolve_host_policy(Some("other.example.com"));
+            assert_eq!(unknown_host, &EdgeHostPolicy::default());
+            assert_eq!(config.edge.resolve_host_policy(None), &EdgeHostPolicy::default());
+
+            assert_eq!(normalize_host_header("API.Example.com:443"), "api.example.com");
+            assert_eq!(normalize_host_header("api.regional.example.com."), "api.regional.example.com");
+            assert_eq!(normalize_host_header("api.regional.example.com.:443"), "api.regional.example.com");
+            assert_eq!(normalize_host_header("[::1]:3001"), "[::1]");
+            assert_eq!(normalize_host_header("  Example.ORG  "), "example.org");
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn test_edge_config_validation_failures() {
+        Jail::expect_with(|jail| {
+            jail.create_file(
+                "migrations_run.yaml",
+                r#"
+secret_key: "test-secret-key"
+edge:
+  enabled: true
+"#,
+            )?;
+            let err = Config::load(&Args {
+                config: "migrations_run.yaml".into(),
+                validate: false,
+            })
+            .unwrap_err()
+            .to_string();
+            assert!(err.contains("migrations.mode: check"), "unexpected error: {err}");
+            Ok(())
+        });
+
+        Jail::expect_with(|jail| {
+            jail.create_file(
+                "missing_primary.yaml",
+                r#"
+secret_key: "test-secret-key"
+migrations:
+  mode: check
+edge:
+  enabled: true
+  hosts:
+    api.example.com:
+      proxy_to_primary: true
+"#,
+            )?;
+            let err = Config::load(&Args {
+                config: "missing_primary.yaml".into(),
+                validate: false,
+            })
+            .unwrap_err()
+            .to_string();
+            assert!(err.contains("edge.primary_url is not set"), "unexpected error: {err}");
+            Ok(())
+        });
+
+        Jail::expect_with(|jail| {
+            jail.create_file(
+                "default_proxy.yaml",
+                r#"
+secret_key: "test-secret-key"
+migrations:
+  mode: check
+edge:
+  enabled: true
+  default_host_policy:
+    proxy_to_primary: true
+"#,
+            )?;
+            let err = Config::load(&Args {
+                config: "default_proxy.yaml".into(),
+                validate: false,
+            })
+            .unwrap_err()
+            .to_string();
+            assert!(err.contains("edge.primary_url is not set"), "unexpected error: {err}");
+            Ok(())
+        });
+
+        Jail::expect_with(|jail| {
+            jail.create_file(
+                "proxy_plus_zdr.yaml",
+                r#"
+secret_key: "test-secret-key"
+migrations:
+  mode: check
+edge:
+  enabled: true
+  primary_url: "https://primary.example.internal"
+  hosts:
+    api.regional.example.com:
+      proxy_to_primary: true
+      force_zdr: true
+"#,
+            )?;
+            let err = Config::load(&Args {
+                config: "proxy_plus_zdr.yaml".into(),
+                validate: false,
+            })
+            .unwrap_err()
+            .to_string();
+            assert!(err.contains("cannot combine proxy_to_primary"), "unexpected error: {err}");
+            Ok(())
+        });
+
+        Jail::expect_with(|jail| {
+            jail.create_file(
+                "proxy_plus_self_hosted.yaml",
+                r#"
+secret_key: "test-secret-key"
+migrations:
+  mode: check
+edge:
+  enabled: true
+  primary_url: "https://primary.example.internal"
+  hosts:
+    api.regional.example.com:
+      proxy_to_primary: true
+      self_hosted_only: true
+"#,
+            )?;
+            let err = Config::load(&Args {
+                config: "proxy_plus_self_hosted.yaml".into(),
+                validate: false,
+            })
+            .unwrap_err()
+            .to_string();
+            assert!(err.contains("cannot combine proxy_to_primary"), "unexpected error: {err}");
+
+            jail.create_file(
+                "default_proxy_plus_self_hosted.yaml",
+                r#"
+secret_key: "test-secret-key"
+migrations:
+  mode: check
+edge:
+  enabled: true
+  primary_url: "https://primary.example.internal"
+  default_host_policy:
+    proxy_to_primary: true
+    self_hosted_only: true
+"#,
+            )?;
+            let err = Config::load(&Args {
+                config: "default_proxy_plus_self_hosted.yaml".into(),
+                validate: false,
+            })
+            .unwrap_err()
+            .to_string();
+            assert!(err.contains("cannot combine proxy_to_primary"), "unexpected error: {err}");
+            Ok(())
+        });
+
+        Jail::expect_with(|jail| {
+            jail.create_file(
+                "local_only.yaml",
+                r#"
+secret_key: "test-secret-key"
+migrations:
+  mode: check
+edge:
+  enabled: true
+  hosts:
+    api.regional.example.com:
+      proxy_to_primary: false
+      force_zdr: true
+      self_hosted_only: true
+"#,
+            )?;
+            let config = Config::load(&Args {
+                config: "local_only.yaml".into(),
+                validate: false,
+            })?;
+            assert!(config.edge.enabled);
+            assert!(config.edge.primary_url.is_none());
+            Ok(())
+        });
+
+        Jail::expect_with(|jail| {
+            jail.create_file(
+                "port_in_host.yaml",
+                r#"
+secret_key: "test-secret-key"
+migrations:
+  mode: check
+edge:
+  enabled: true
+  hosts:
+    "api.example.com:443":
+      force_zdr: true
+"#,
+            )?;
+            let err = Config::load(&Args {
+                config: "port_in_host.yaml".into(),
+                validate: false,
+            })
+            .unwrap_err()
+            .to_string();
+            assert!(err.contains("must not include a port"), "unexpected error: {err}");
+
+            jail.create_file(
+                "trailing_dot_host.yaml",
+                r#"
+secret_key: "test-secret-key"
+migrations:
+  mode: check
+edge:
+  enabled: true
+  hosts:
+    "api.example.com.":
+      force_zdr: true
+"#,
+            )?;
+            let err = Config::load(&Args {
+                config: "trailing_dot_host.yaml".into(),
+                validate: false,
+            })
+            .unwrap_err()
+            .to_string();
+            assert!(err.contains("must not include a trailing dot"), "unexpected error: {err}");
+            Ok(())
+        });
+
+        for (idx, bad_host) in ["", "api.example.com:443", "https://api.example.com", "api.example.com/v1", "a\r\nb"]
+            .into_iter()
+            .enumerate()
+        {
+            Jail::expect_with(|jail| {
+                let name = format!("bad_primary_host_{idx}.yaml");
+                jail.create_file(
+                    &name,
+                    &format!(
+                        "secret_key: \"test-secret-key\"\nmigrations:\n  mode: check\nedge:\n  enabled: true\n  primary_host: {}\n",
+                        serde_json::to_string(bad_host).unwrap()
+                    ),
+                )?;
+                let err = Config::load(&Args {
+                    config: name.into(),
+                    validate: false,
+                })
+                .unwrap_err()
+                .to_string();
+                assert!(err.contains("edge.primary_host"), "unexpected error for {bad_host:?}: {err}");
+                Ok(())
+            });
+        }
+
+        for field in [
+            "proxy_connect_timeout_secs",
+            "proxy_read_timeout_secs",
+            "proxy_timeout_secs",
+            "proxy_max_body_bytes",
+        ] {
+            Jail::expect_with(|jail| {
+                let name = format!("zero_{field}.yaml");
+                jail.create_file(
+                    &name,
+                    &format!("secret_key: \"test-secret-key\"\nmigrations:\n  mode: check\nedge:\n  enabled: true\n  {field}: 0\n"),
+                )?;
+                let err = Config::load(&Args {
+                    config: name.into(),
+                    validate: false,
+                })
+                .unwrap_err()
+                .to_string();
+                assert!(err.contains(field), "unexpected error for {field}: {err}");
+                Ok(())
+            });
+        }
+
+        Jail::expect_with(|jail| {
+            jail.create_file(
+                "unknown_field.yaml",
+                r#"
+secret_key: "test-secret-key"
+edge:
+  enabled: false
+  bogus_option: true
+"#,
+            )?;
+            assert!(
+                Config::load(&Args {
+                    config: "unknown_field.yaml".into(),
+                    validate: false,
+                })
+                .is_err()
+            );
             Ok(())
         });
     }

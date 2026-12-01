@@ -3,6 +3,7 @@ pub mod body_limit;
 pub mod capacity_refusal;
 pub mod handler;
 pub mod image_normalizer_middleware;
+pub mod keepalive;
 pub mod latency;
 pub mod middleware;
 pub mod outbound_request;

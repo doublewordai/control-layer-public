@@ -435,6 +435,7 @@ pub fn create_test_config() -> crate::config::Config {
         continuation: Default::default(),
         heap_profiling: Default::default(),
         keystore: Some(crate::keystore::test_keystore_config("test-1", TEST_WRAP_KEYS)),
+        edge: Default::default(),
     }
 }
 

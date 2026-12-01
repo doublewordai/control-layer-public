@@ -11,7 +11,7 @@ use axum::{Extension, Json, Router, middleware};
 use bytes::Bytes;
 use futures::StreamExt;
 use http_body_util::BodyExt;
-use onwards::serving::BillingPrices;
+use onwards::serving::{BillingPrices, CacheSalt};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -74,6 +74,7 @@ struct Received {
     presented: Option<onwards::auth::PresentedKey>,
     body: Value,
     prices: Option<BillingPrices>,
+    cache_salt: Option<CacheSalt>,
 }
 
 #[derive(Clone)]
@@ -150,6 +151,7 @@ async fn leg_two_handler(
     State(fake): State<Fake>,
     headers: HeaderMap,
     prices: Option<Extension<BillingPrices>>,
+    cache_salt: Option<Extension<CacheSalt>>,
     presented: Option<Extension<onwards::auth::PresentedKey>>,
     Json(body): Json<Value>,
 ) -> Response {
@@ -159,6 +161,7 @@ async fn leg_two_handler(
         presented: presented.map(|Extension(key)| key),
         body,
         prices: prices.map(|Extension(prices)| prices),
+        cache_salt: cache_salt.map(|Extension(salt)| salt),
     });
     let next = fake.legs.lock().unwrap().pop();
     match next {
@@ -411,6 +414,11 @@ async fn a_resume_leg_carries_the_original_requests_output_price_and_no_prompt_p
             output: 9e-6,
         }),
         "the leg's output is billed at the customer's price, not the continuation key's; its re-prefilled prompt isn't billed"
+    );
+    assert_eq!(
+        legs[0].cache_salt,
+        crate::inference::outbound_request::compute_cache_salt(&customer.to_string(), None, None),
+        "the leg carries the customer's tenant cache salt, not the global continuation key's"
     );
 }
 

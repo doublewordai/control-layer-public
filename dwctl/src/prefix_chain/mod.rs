@@ -412,6 +412,16 @@ impl outlet::RequestHandler for PrefixChainHandler {
         if !response_data.status.is_success() {
             return;
         }
+        if request_data
+            .headers
+            .get(crate::inference::zdr::ZDR_MARKER_HEADER)
+            .and_then(|values| values.first())
+            .and_then(|bytes| std::str::from_utf8(bytes).ok())
+            == Some("1")
+        {
+            skipped("zdr");
+            return;
+        }
         if !request_data.uri.path().ends_with("/chat/completions") {
             skipped("not_chat");
             return;

@@ -228,7 +228,7 @@ fn is_batch_owner(current_user: &CurrentUser, created_by: &str) -> bool {
 }
 
 async fn enqueue_cascade_batch_state<P: PoolProvider>(state: &AppState<P>, batch_id: Uuid, target_state: CascadeTarget) {
-    let Some(ref job) = state.task_runner.cascade_batch_state_job else {
+    let Some(job) = state.task_runner.as_ref().and_then(|r| r.cascade_batch_state_job.as_ref()) else {
         tracing::debug!(
             batch_id = %batch_id,
             "cascade-batch-state job not configured, skipping enqueue"
@@ -777,8 +777,16 @@ pub async fn create_batch<P: PoolProvider>(
         })?
     };
 
-    if let Err(e) = state
-        .task_runner
+    let Some(ref task_runner) = state.task_runner else {
+        let _ = state
+            .request_manager
+            .mark_batch_failed(batch.id, "Background task runner is disabled on this instance")
+            .await;
+        return Err(Error::Internal {
+            operation: "enqueue batch population: background task runner disabled".to_string(),
+        });
+    };
+    if let Err(e) = task_runner
         .create_batch_job
         .enqueue(&CreateBatchInput {
             batch_id: *batch.id,

@@ -133,6 +133,15 @@ enum AnalyticsOutboxDestination {
 }
 
 impl AnalyticsOutboxWriter {
+    pub fn new_write_only(pool: impl sqlx_pool_router::PoolProvider) -> Self {
+        Self {
+            destination: AnalyticsOutboxDestination::Database {
+                pool: sqlx_pool_router::DynPools::new(pool),
+                projector_notify: Arc::new(Notify::new()),
+            },
+        }
+    }
+
     pub async fn publish(&self, record: RawAnalyticsRecord) -> anyhow::Result<()> {
         #[cfg(test)]
         if let AnalyticsOutboxDestination::Channel(sender) = &self.destination {

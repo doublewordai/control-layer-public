@@ -162,6 +162,14 @@ pub(crate) async fn read_inference_body(headers: &HeaderMap, body: Body, max_byt
         })
 }
 
+pub(crate) async fn decode_for_inspection(headers: &HeaderMap, bytes: &Bytes, max_bytes: usize) -> Option<Bytes> {
+    let Ok(Some(encoding)) = content_encoding(headers) else {
+        return None;
+    };
+    let limit = if max_bytes == 0 { usize::MAX } else { max_bytes };
+    decode(&DECODE_SLOTS, encoding, bytes.clone(), limit).await.ok()
+}
+
 pub(crate) fn oversized_body(message: String, path: &str) -> Response {
     let body = if path.ends_with("/messages") {
         serde_json::json!({"type": "error", "error": {

@@ -124,6 +124,14 @@ impl KeyPolicyCache {
         self.presets.store(presets);
     }
 
+    pub fn account_id(&self, key: &KeyHash) -> Option<crate::types::UserId> {
+        self.inner
+            .load()
+            .get(key)
+            .and_then(|policy| policy.billing.as_ref())
+            .map(|billing| billing.account)
+    }
+
     pub(crate) fn unit_prices(&self, key: &KeyHash, query: &PriceQuery<'_>) -> Option<UnitPrices> {
         let map = self.inner.load();
         let billing = map.get(key)?.billing.as_ref()?;

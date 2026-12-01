@@ -558,11 +558,14 @@ pub async fn target_message_handler<T: HttpClient>(
         let overlay = account_id
             .as_deref()
             .and_then(|id| alias_serving.overlays().get(id).cloned());
-        let resolution = serving::resolve(
+        let mut resolution = serving::resolve(
             account.as_ref(),
             overlay.as_ref(),
             key_purpose.as_deref(),
         );
+        if req.extensions().get::<serving::ForceSelfHostedOnly>().is_some() {
+            resolution.self_hosted_only = true;
+        }
         let span = tracing::Span::current();
         span.record("onwards.serving.resolved", metric_class.as_str());
         if let Some(priority) = resolution.hints.priority {
@@ -964,6 +967,7 @@ pub async fn target_message_handler<T: HttpClient>(
         None
     };
     let billing_prices = req.extensions().get::<serving::BillingPrices>().copied();
+    let cache_salt = req.extensions().get::<serving::CacheSalt>().cloned();
     let mut providers = pool
         .select_iter_routed(aimd_eligible, conversation, &model_name, resolved_pool_name.unwrap_or("default"))
         .excluding_members(ineligible_members.iter().copied());
@@ -1123,8 +1127,10 @@ pub async fn target_message_handler<T: HttpClient>(
         }
 
         let stamp_scheduling = !scheduling_fields_refused;
+        let member_model = target.onwards_model.as_deref().unwrap_or(&metric_model);
+        let stamp_cache_salt = cache_salt.is_some() && state.allows_cache_salt(member_model);
         if target.kind == ProviderKind::Dynamo
-            && (stamp_scheduling || billing_prices.is_some())
+            && (stamp_scheduling || billing_prices.is_some() || stamp_cache_salt)
             && !attempt_body.is_empty()
         {
             if attempt_json.is_none() {
@@ -1143,6 +1149,10 @@ pub async fn target_message_handler<T: HttpClient>(
                 }
                 if let Some(prices) = billing_prices {
                     prices.stamp(object);
+                    mutated = true;
+                }
+                if stamp_cache_salt && let Some(ref salt) = cache_salt {
+                    salt.stamp(object);
                     mutated = true;
                 }
             }
@@ -2763,6 +2773,7 @@ mod tests {
             first_token_timeout_exempt_header: None,
             rejected_params: Vec::new(),
             model_allowed_params: std::collections::HashMap::new(),
+            cache_salt_models: crate::serving::CacheSaltModels::Disabled,
             inflight_limiter: std::sync::Arc::new(crate::inflight::LocalInflightLimiter::default()),
             batch_inflight_enforce: false,
             batch_inflight_limiter: std::sync::Arc::new(

@@ -23,7 +23,7 @@ pub(crate) async fn admin_ai_proxy<P: sqlx_pool_router::PoolProvider + Clone>(
     let uri = request.uri().clone();
     let path = uri.path();
 
-    if !path.starts_with("/admin/api/v1/ai/") || request.method() == Method::OPTIONS {
+    if state.current_config().edge.enabled || !path.starts_with("/admin/api/v1/ai/") || request.method() == Method::OPTIONS {
         return Ok(request);
     }
     debug!("Intercepted admin AI proxy request: {}", path);

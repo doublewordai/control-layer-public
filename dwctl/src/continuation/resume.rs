@@ -8,7 +8,7 @@ use bytes::Bytes;
 use futures::{Stream, StreamExt};
 use http_body_util::BodyExt;
 use onwards::auth::PresentedKey;
-use onwards::serving::BillingPrices;
+use onwards::serving::{BillingPrices, CacheSalt};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -95,7 +95,14 @@ fn leg_prices(original: BillingPrices) -> BillingPrices {
     }
 }
 
-fn build_leg_request(path: &str, key_hash: &ApiKeyHash, body: &Value, prices: Option<BillingPrices>) -> Request<Body> {
+fn build_leg_request(
+    path: &str,
+    key_hash: &ApiKeyHash,
+    body: &Value,
+    prices: Option<BillingPrices>,
+    force_self_hosted_only: bool,
+    cache_salt: Option<CacheSalt>,
+) -> Request<Body> {
     let bytes = serde_json::to_vec(body).unwrap_or_else(|_| b"{}".to_vec());
     let mut request = Request::builder()
         .method(Method::POST)
@@ -109,6 +116,12 @@ fn build_leg_request(path: &str, key_hash: &ApiKeyHash, body: &Value, prices: Op
         .insert(PresentedKey(onwards::auth::KeyHash::from_bytes(*key_hash)));
     if let Some(prices) = prices {
         request.extensions_mut().insert(prices);
+    }
+    if force_self_hosted_only {
+        request.extensions_mut().insert(onwards::ForceSelfHostedOnly);
+    }
+    if let Some(cache_salt) = cache_salt {
+        request.extensions_mut().insert(cache_salt);
     }
     request
 }
@@ -151,7 +164,14 @@ pub async fn attempt(state: &ContinuationState, ctx: &RequestContext, continuati
     };
 
     let body = build_leg_body(ctx, &render.token_ids, max_tokens, state.cfg.priority);
-    let request = build_leg_request(&ctx.path, &state.key_hash, &body, ctx.prices.map(leg_prices));
+    let request = build_leg_request(
+        &ctx.path,
+        &state.key_hash,
+        &body,
+        ctx.prices.map(leg_prices),
+        ctx.force_self_hosted_only,
+        ctx.cache_salt.clone(),
+    );
 
     metrics::record_resume_leg(&ctx.model, attempt_no);
     metrics::record_eaten_prompt_tokens(&ctx.model, render.token_ids.len() as u64);
@@ -189,6 +209,8 @@ mod tests {
             route: crate::continuation::RouteInfo::default(),
             origin: "realtime",
             prices: None,
+            force_self_hosted_only: false,
+            cache_salt: None,
         }
     }
 
@@ -249,7 +271,7 @@ mod tests {
     fn leg_request_carries_the_global_key_and_asks_for_a_stream() {
         let body = build_leg_body(&ctx(json!({})), &[1], None, 100);
         let key = crate::crypto::hash_api_key("dw-continuation-secret");
-        let request = build_leg_request("/v1/chat/completions", &key, &body, None);
+        let request = build_leg_request("/v1/chat/completions", &key, &body, None, false, None);
         assert_eq!(request.method(), Method::POST);
         assert_eq!(request.uri().path(), "/v1/completions");
         assert_eq!(
@@ -261,17 +283,26 @@ mod tests {
         assert_eq!(request.headers().get(header::CONTENT_TYPE).unwrap(), "application/json");
         assert_eq!(request.headers().get(header::ACCEPT).unwrap(), "text/event-stream");
         assert!(request.extensions().get::<BillingPrices>().is_none());
+        assert!(request.extensions().get::<onwards::ForceSelfHostedOnly>().is_none());
+        assert!(request.extensions().get::<CacheSalt>().is_none());
 
         let prices = BillingPrices {
             prompt: 1e-6,
             cached: 1e-7,
             output: 3e-6,
         };
-        let request = build_leg_request("/v1/chat/completions", &key, &body, Some(prices));
+        let salt = CacheSalt::new("a".repeat(64)).unwrap();
+        let request = build_leg_request("/v1/chat/completions", &key, &body, Some(prices), true, Some(salt.clone()));
         assert_eq!(
             request.extensions().get::<BillingPrices>(),
             Some(&prices),
             "the leg is sent at the original request's prices, not the continuation key's"
+        );
+        assert!(request.extensions().get::<onwards::ForceSelfHostedOnly>().is_some());
+        assert_eq!(
+            request.extensions().get::<CacheSalt>(),
+            Some(&salt),
+            "the leg carries the original request's tenant cache salt, not the continuation key's"
         );
     }
 }

@@ -711,6 +711,30 @@ onwards:
   # parameter the rest of the fleet can't.
   # e.g. {"example/model": [logprobs, top_logprobs]}
   model_allowed_params: {}
+  # Elapsed wait time (seconds) before sending RFC 8259 leading-whitespace
+  # keep-alive bytes on slow non-streaming JSON inference responses
+  # (POST /chat/completions, /completions, /responses, /messages).
+  # Keeps long-running non-streaming connections alive past load-balancer idle
+  # timeouts (e.g. AWS Global Accelerator's 340 s idle timeout). Requests that
+  # finish within this threshold return their exact status, headers, and
+  # Content-Length untouched. Omit or leave null to disable (default).
+  # Set via environment: DWCTL_ONWARDS__NON_STREAMING_KEEPALIVE_AFTER_SECS=60
+  # non_streaming_keepalive_after_secs: 60
+  # Interval (seconds) between leading-whitespace keep-alive bytes once
+  # non_streaming_keepalive_after_secs has elapsed. Must be >= 1 when enabled.
+  # Set via environment: DWCTL_ONWARDS__NON_STREAMING_KEEPALIVE_INTERVAL_SECS=30
+  non_streaming_keepalive_interval_secs: 30
+  # Upstream `dynamo` model names (`deployed_models.model_name` / `onwards_model`)
+  # whose engine honours `nvext.cache_salt` in both KV cache and router events
+  # (e.g. vLLM workers; omit SGLang models until SGLang propagates cache_salt
+  # so KV-aware routing stays intact). Checked per pool member in onwards, so
+  # listing a model covers every alias, org overlay, serving class, and mixed
+  # failover pool member serving it without salting SGLang alternates. Use ["*"]
+  # to enable for all dynamo models. Inbound `x-tenant-id`, top-level `cache_salt`,
+  # and caller `nvext.cache_salt` are always scrubbed regardless of this list.
+  # Default: [] (safe rollout: no fleet-wide cold re-prefill on deploy).
+  # Set via environment: DWCTL_ONWARDS__CACHE_SALT_MODELS='["Qwen/Qwen3-VL-30B-A3B-Instruct-FP8"]'
+  cache_salt_models: []
 
 # Cached-input pricing (the dwctl-owned cache layer)
 cache:
@@ -1257,3 +1281,42 @@ image_normalizer:
 # bucket retention MUST exceed the maximum time a batch can sit
 # between ingest and final dispatch attempt (typically the batch
 # completion window, 24h for OpenAI-style "24h" batches).
+
+# Regional inference edge PoP mode (off by default).
+#
+# When enabled, this instance runs as a lightweight realtime inference edge:
+# leader election, probes, batch daemons, notification pollers, retention
+# sweepers, model provisioning, and the underway TaskRunner pool are skipped.
+# Requests are governed per incoming `Host` header:
+#   - Hosts with `proxy_to_primary: true` serve `local_models` locally and
+#     transparently reverse-proxy non-PoP routes, non-realtime tiers, and
+#     non-local models to `primary_url`.
+#   - Hosts with `proxy_to_primary: false` serve strictly locally and refuse
+#     non-PoP routes and unsupported tiers, with optional `force_zdr` and
+#     `self_hosted_only` enforcement.
+# edge:
+#   enabled: false
+#   primary_url: "https://primary.example.internal"
+#   # Optional explicit Host header sent to primary_url (e.g. when routing through
+#   # an internal load balancer). When omitted, Host is derived from primary_url;
+#   # untrusted client Host headers are never forwarded.
+#   primary_host: "api.example.com"
+#   proxy_connect_timeout_secs: 10
+#   proxy_read_timeout_secs: 3900
+#   proxy_timeout_secs: 4200
+#   proxy_max_body_bytes: 536870912
+#   local_models: []
+#   run_analytics_projector: false
+#   default_host_policy:
+#     proxy_to_primary: false
+#     force_zdr: false
+#     self_hosted_only: false
+#   hosts:
+#     api.example.com:
+#       proxy_to_primary: true
+#       force_zdr: false
+#       self_hosted_only: false
+#     api.regional.example.com:
+#       proxy_to_primary: false
+#       force_zdr: true
+#       self_hosted_only: true
