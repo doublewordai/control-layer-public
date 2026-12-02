@@ -424,10 +424,11 @@ async fn connect_component(
     slow: Duration,
     create_schema: bool,
 ) -> anyhow::Result<PgPool> {
+    let login = component.login();
     match component {
         ComponentDb::Schema { name: schema, url, .. } => {
             let options = match url {
-                Some(url) => connect_options(url, slow)?,
+                Some(url) => connect_options(url, login, slow)?,
                 None => main.connect_options().as_ref().clone(),
             };
             info!(component = name, schema, endpoint = %describe(&options), "connecting");
@@ -451,7 +452,7 @@ async fn connect_component(
             Ok(pool)
         }
         ComponentDb::Dedicated { url, .. } => {
-            let options = connect_options(url, slow)?;
+            let options = connect_options(url, login, slow)?;
             info!(component = name, endpoint = %describe(&options), "connecting to dedicated database");
             Ok(crate::db::pool_options(&command_pool_settings()).connect_with(options).await?)
         }
@@ -470,10 +471,11 @@ pub async fn run_command(config: &Config, check_only: bool) -> anyhow::Result<Co
         DatabaseConfig::External { url, .. } => url,
         DatabaseConfig::Embedded { .. } => bail!("`dwctl migrate` requires database.type: external"),
     };
-    let main_options = PgConnectOptions::from_str(url).context("database.url")?;
+    let login = config.database.main_login();
+    let main_options = login.apply(PgConnectOptions::from_str(url).context("database.url")?);
     info!(endpoint = %describe(&main_options), check_only, "dwctl migrate: main database");
     let main = crate::db::pool_options(&command_pool_settings())
-        .connect_with(connect_options(url, slow)?)
+        .connect_with(connect_options(url, login, slow)?)
         .await
         .context("connecting to the main database (direct endpoint)")?;
 
@@ -557,6 +559,34 @@ mod tests {
         check(&Target::main(), &pool).await.unwrap();
         check(&Target::fusillade(), &fusillade_pool).await.unwrap();
         check_underway(&pool).await.unwrap();
+    }
+
+    #[sqlx::test(migrations = false)]
+    async fn command_applies_the_database_login_over_the_url(pool: PgPool) {
+        let real = url::Url::parse(&std::env::var("DATABASE_URL").unwrap()).unwrap();
+        let options = pool.connect_options();
+        let mut config = crate::test::utils::create_test_config();
+        config.enable_request_logging = false;
+        config.database = DatabaseConfig::External {
+            url: format!(
+                "postgres://wrong-user:wrong-pass@{}:{}/{}",
+                options.get_host(),
+                options.get_port(),
+                options.get_database().unwrap()
+            ),
+            username: Some(real.username().into()),
+            password: real.password().map(Into::into),
+            replica_url: None,
+            pooled_url: None,
+            pool: Default::default(),
+            replica_pool: None,
+            fusillade: crate::config::default_fusillade_component(),
+            outlet: crate::config::default_outlet_component(),
+            underway_pool: crate::config::default_underway_pool(),
+            direct_pool: crate::config::default_direct_pool(),
+        };
+        let summary = run_command(&config, false).await.unwrap();
+        assert!(!summary.applied.is_empty());
     }
 
     #[sqlx::test(migrations = false)]

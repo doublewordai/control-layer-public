@@ -48,6 +48,7 @@ pub mod reference_cache;
 mod request_logging;
 pub mod sample_files;
 pub mod scheduling;
+pub mod secrets_file;
 pub mod service_accounts;
 mod static_assets;
 mod sync;
@@ -466,8 +467,14 @@ pub(crate) async fn create_schema_pool(
     db::pool_options(settings).connect_with(opts_with_schema).await
 }
 
-pub(crate) fn connect_options(url: &str, slow_threshold: std::time::Duration) -> anyhow::Result<PgConnectOptions> {
-    Ok(PgConnectOptions::from_str(url)?.log_slow_statements(log::LevelFilter::Warn, slow_threshold))
+pub(crate) fn connect_options(
+    url: &str,
+    login: config::DbLogin<'_>,
+    slow_threshold: std::time::Duration,
+) -> anyhow::Result<PgConnectOptions> {
+    Ok(login
+        .apply(PgConnectOptions::from_str(url)?)
+        .log_slow_statements(log::LevelFilter::Warn, slow_threshold))
 }
 
 async fn verify_schema_on_default_search_path(component_name: &str, schema: &str, pooled: &DbPools) -> anyhow::Result<()> {
@@ -859,6 +866,7 @@ async fn setup_component_pools(
         .validate_schema_pooling(component_name, main.is_split())
         .map_err(anyhow::Error::msg)?;
     let replica_settings = component.replica_pool_settings();
+    let login = component.login();
     match component {
         config::ComponentDb::Schema {
             name,
@@ -874,7 +882,7 @@ async fn setup_component_pools(
             let direct = create_schema_pool(
                 name,
                 match url {
-                    Some(url) => connect_options(url, slow_threshold)?,
+                    Some(url) => connect_options(url, login, slow_threshold)?,
                     None => main.direct.write().connect_options().as_ref().clone(),
                 },
                 if split { direct_pool } else { pool },
@@ -896,13 +904,13 @@ async fn setup_component_pools(
                     .await?;
             }
             let replica_options = match replica_url {
-                Some(url) => Some(connect_options(url, slow_threshold)?),
+                Some(url) => Some(connect_options(url, login, slow_threshold)?),
                 None if url.is_none() && main.pooled.has_replica() => Some(main.pooled.read().connect_options().as_ref().clone()),
                 None => None,
             };
             if split {
                 let options = match pooled_url {
-                    Some(url) => connect_options(url, slow_threshold)?,
+                    Some(url) => connect_options(url, login, slow_threshold)?,
                     None => main.pooled.write().connect_options().as_ref().clone(),
                 };
                 let primary = db::pool_options(pool).connect_with(options).await?;
@@ -938,14 +946,14 @@ async fn setup_component_pools(
             info!("Using dedicated database for {component_name}");
             let direct_settings = if pooled_url.is_some() { direct_pool } else { pool };
             let direct = db::pool_options(direct_settings)
-                .connect_with(connect_options(url, slow_threshold)?)
+                .connect_with(connect_options(url, login, slow_threshold)?)
                 .await?;
             let replica = match replica_url {
                 Some(replica_url) => {
                     info!("Setting up {component_name} read replica");
                     Some(
                         db::pool_options(replica_settings)
-                            .connect_with(connect_options(replica_url, slow_threshold)?)
+                            .connect_with(connect_options(replica_url, login, slow_threshold)?)
                             .await?,
                     )
                 }
@@ -959,7 +967,7 @@ async fn setup_component_pools(
                 Some(pooled_url) => {
                     info!("Using pooled endpoint for {component_name} query traffic");
                     let pooled = db::pool_options(pool)
-                        .connect_with(connect_options(pooled_url, slow_threshold)?)
+                        .connect_with(connect_options(pooled_url, login, slow_threshold)?)
                         .await?;
                     db::PoolPair {
                         pooled: with_replica(pooled, replica),
@@ -1121,13 +1129,14 @@ async fn setup_database(
         };
 
         let pooled_url = config.database.external_pooled_url();
+        let login = config.database.main_login();
         let direct_settings = if pooled_url.is_some() {
             config.database.direct_pool_settings()
         } else {
             config.database.main_pool_settings()
         };
         let direct = db::pool_options(direct_settings)
-            .connect_with(connect_options(&database_url, slow_threshold)?)
+            .connect_with(connect_options(&database_url, login, slow_threshold)?)
             .await?;
 
         migrations::at_startup(config.migrations.mode, &migrations::Target::main(), &direct).await?;
@@ -1137,7 +1146,7 @@ async fn setup_database(
                 info!("Setting up read replica pool");
                 Some(
                     db::pool_options(config.database.main_replica_pool_settings())
-                        .connect_with(connect_options(replica_url, slow_threshold)?)
+                        .connect_with(connect_options(replica_url, login, slow_threshold)?)
                         .await?,
                 )
             }
@@ -1151,7 +1160,7 @@ async fn setup_database(
             Some(pooled_url) => {
                 info!("Using pooled endpoint for main database query traffic");
                 let pooled = db::pool_options(config.database.main_pool_settings())
-                    .connect_with(connect_options(pooled_url, slow_threshold)?)
+                    .connect_with(connect_options(pooled_url, login, slow_threshold)?)
                     .await?;
                 db::PoolPair {
                     pooled: with_replica(pooled, replica),
@@ -1207,7 +1216,12 @@ async fn setup_database(
             let connect_options = match config.database.fusillade() {
                 config::ComponentDb::Schema { name, .. } => {
                     if let Some(url) = daemon.retained_response_partition_maintenance_url.as_ref() {
-                        PgConnectOptions::from_str(url.expose())?.options([("search_path", name.as_str())])
+                        config
+                            .database
+                            .fusillade()
+                            .login()
+                            .apply(PgConnectOptions::from_str(url.expose())?)
+                            .options([("search_path", name.as_str())])
                     } else {
                         fusillade.direct.write().connect_options().as_ref().clone()
                     }
@@ -1216,7 +1230,7 @@ async fn setup_database(
                     let url = daemon.retained_response_partition_maintenance_url.as_ref().ok_or_else(|| {
                         anyhow::anyhow!("retained-response recovery on a dedicated database requires an explicit direct session endpoint")
                     })?;
-                    PgConnectOptions::from_str(url.expose())?
+                    config.database.fusillade().login().apply(PgConnectOptions::from_str(url.expose())?)
                 }
             }
             .log_slow_statements(log::LevelFilter::Warn, slow_threshold);
@@ -3640,6 +3654,7 @@ impl Application {
 
         if config.enable_metrics {
             get_or_install_prometheus_handle();
+            config.secrets_report.record_metrics();
         }
 
         let shutdown_token = tokio_util::sync::CancellationToken::new();

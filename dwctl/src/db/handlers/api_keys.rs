@@ -2312,6 +2312,8 @@ mod tests {
             database_url: None,
             database_replica_url: None,
             database: crate::config::DatabaseConfig::External {
+                username: None,
+                password: None,
                 pooled_url: None,
                 direct_pool: crate::config::default_direct_pool(),
                 url: "postgres://test@localhost/test".to_string(),
@@ -2336,6 +2338,8 @@ mod tests {
             }],
             model_provisioning: Default::default(),
             service_accounts: Default::default(),
+            secrets_file: None,
+            secrets_report: Default::default(),
             migrations: Default::default(),
             metadata: crate::config::Metadata {
                 region: Some("Test Region".to_string()),
@@ -2348,6 +2352,7 @@ mod tests {
             enable_analytics: true,
             analytics: Default::default(),
             enable_otel_export: false,
+            otel_exporter_otlp_headers: None,
             log_format: Default::default(),
             credits: Default::default(),
             batches: Default::default(),

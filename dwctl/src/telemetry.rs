@@ -216,10 +216,14 @@ pub fn record_service_caller(user: &crate::api::models::users::CurrentUser, span
     span.set_attribute("doubleword.service_roles", roles.join(","));
 }
 
-pub fn init_telemetry(enable_otel_export: bool, log_format: LogFormat) -> anyhow::Result<Option<SdkTracerProvider>> {
+pub fn init_telemetry(
+    enable_otel_export: bool,
+    log_format: LogFormat,
+    otlp_headers: Option<&str>,
+) -> anyhow::Result<Option<SdkTracerProvider>> {
     let env_filter = EnvFilter::new(std::env::var("RUST_LOG").unwrap_or_else(|_| "info".to_string()));
     let traces_filter = std::env::var(OTEL_TRACES_FILTER).unwrap_or_else(|_| DEFAULT_OTEL_TRACES_FILTER.to_string());
-    let (otel, provider, otlp_settings, otlp_error) = match enable_otel_export.then(create_otlp_tracer) {
+    let (otel, provider, otlp_settings, otlp_error) = match enable_otel_export.then(|| create_otlp_tracer(otlp_headers)) {
         Some(Ok((tracer, provider, settings))) => (Some(otel_layer(tracer, &traces_filter)), Some(provider), Some(settings), None),
         Some(Err(error)) => (None, None, None, Some(error)),
         None => (None, None, None, None),
@@ -462,7 +466,7 @@ where
         .with_filter(EnvFilter::new(directives))
 }
 
-fn create_otlp_tracer() -> anyhow::Result<(Tracer, SdkTracerProvider, OtlpSettings)> {
+fn create_otlp_tracer(otlp_headers: Option<&str>) -> anyhow::Result<(Tracer, SdkTracerProvider, OtlpSettings)> {
     let service_name = std::env::var("OTEL_SERVICE_NAME").unwrap_or_else(|_| "dwctl".to_string());
 
     let base = std::env::var("OTEL_EXPORTER_OTLP_ENDPOINT").unwrap_or_else(|_| "http://localhost:4318".to_string());
@@ -473,7 +477,7 @@ fn create_otlp_tracer() -> anyhow::Result<(Tracer, SdkTracerProvider, OtlpSettin
     };
 
     let mut headers = HashMap::new();
-    if let Ok(headers_str) = std::env::var("OTEL_EXPORTER_OTLP_HEADERS") {
+    if let Some(headers_str) = otlp_headers {
         let decoded = headers_str.replace("%20", " ");
         for pair in decoded.split(',') {
             if let Some((key, value)) = pair.split_once('=') {
@@ -734,7 +738,7 @@ mod tests {
 
     #[test]
     fn otlp_tracer_builds_with_http_client() {
-        let (_, provider, _) = create_otlp_tracer().expect(
+        let (_, provider, _) = create_otlp_tracer(None).expect(
             "OTLP tracer failed to build - likely a feature flag conflict \
              (reqwest-client vs reqwest-blocking-client)",
         );
@@ -873,7 +877,7 @@ mod tests {
         if std::env::var_os(JSON_LOGGING_CHILD).is_none() {
             return;
         }
-        let provider = init_telemetry(true, LogFormat::Json).unwrap();
+        let provider = init_telemetry(true, LogFormat::Json, None).unwrap();
         assert!(provider.is_some());
         tracing::info_span!("request").in_scope(|| {
             tracing::error!(error = "first line\nsecond line", request_model = Some("model-a"), "tracing error");

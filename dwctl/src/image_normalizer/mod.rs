@@ -285,16 +285,18 @@ pub fn from_config(cfg: &ImageNormalizerConfig) -> Result<Arc<dyn ImageNormalize
             force_path_style,
             reuse_max_age_secs,
         } => {
-            let access_key_id = std::env::var("IMAGE_NORMALIZER_S3_ACCESS_KEY_ID").map_err(|_| {
+            let access_key_id = cfg.s3_access_key_id.clone().ok_or_else(|| {
                 anyhow::anyhow!(
-                    "image_normalizer.backend.type = s3_compatible requires the \
-                     IMAGE_NORMALIZER_S3_ACCESS_KEY_ID environment variable"
+                    "image_normalizer.backend.type = s3_compatible requires \
+                     image_normalizer.s3_access_key_id: set it in the secrets file, or the \
+                     IMAGE_NORMALIZER_S3_ACCESS_KEY_ID or DWCTL_IMAGE_NORMALIZER__S3_ACCESS_KEY_ID environment variable"
                 )
             })?;
-            let secret_access_key = std::env::var("IMAGE_NORMALIZER_S3_SECRET_ACCESS_KEY").map_err(|_| {
+            let secret_access_key = cfg.s3_secret_access_key.clone().ok_or_else(|| {
                 anyhow::anyhow!(
-                    "image_normalizer.backend.type = s3_compatible requires the \
-                     IMAGE_NORMALIZER_S3_SECRET_ACCESS_KEY environment variable"
+                    "image_normalizer.backend.type = s3_compatible requires \
+                     image_normalizer.s3_secret_access_key: set it in the secrets file, or the \
+                     IMAGE_NORMALIZER_S3_SECRET_ACCESS_KEY or DWCTL_IMAGE_NORMALIZER__S3_SECRET_ACCESS_KEY environment variable"
                 )
             })?;
             let store = Arc::new(
@@ -523,6 +525,8 @@ mod tests {
             fetcher: FetcherConfig::default(),
             signing: SigningConfig::default(),
             unique_upload_keys: false,
+            s3_access_key_id: None,
+            s3_secret_access_key: None,
         };
         let _: Arc<dyn ImageNormalizer> = from_config(&cfg).expect("memory backend must build");
     }
@@ -535,6 +539,8 @@ mod tests {
             fetcher: FetcherConfig::default(),
             signing: SigningConfig::default(),
             unique_upload_keys: false,
+            s3_access_key_id: None,
+            s3_secret_access_key: None,
         };
         match from_config(&cfg) {
             Ok(_) => panic!("enabled + no backend must error"),
@@ -543,6 +549,28 @@ mod tests {
                 assert!(msg.contains("backend"), "error should mention 'backend': {msg}");
             }
         }
+    }
+
+    #[test]
+    fn from_config_s3_without_credentials_errors() {
+        let mut cfg = ImageNormalizerConfig {
+            enabled: true,
+            backend: Some(BackendConfig::S3Compatible {
+                bucket: "images".to_string(),
+                endpoint_url: "https://s3.example.com".to_string(),
+                region: "auto".to_string(),
+                force_path_style: true,
+                reuse_max_age_secs: 0,
+            }),
+            ..Default::default()
+        };
+        let err = |cfg: &ImageNormalizerConfig| match from_config(cfg) {
+            Ok(_) => panic!("s3_compatible without credentials must error"),
+            Err(e) => e.to_string(),
+        };
+        assert!(err(&cfg).contains("IMAGE_NORMALIZER_S3_ACCESS_KEY_ID"));
+        cfg.s3_access_key_id = Some("id".to_string());
+        assert!(err(&cfg).contains("IMAGE_NORMALIZER_S3_SECRET_ACCESS_KEY"));
     }
 
     #[test]

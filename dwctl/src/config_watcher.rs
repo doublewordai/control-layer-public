@@ -145,8 +145,9 @@ pub async fn watch_config_file(
 
                 info!(path = %config_path.display(), "Config file changed, reloading");
                 let load_path = config_path.clone();
+                let running = shared_config.snapshot().secrets_report.clone();
                 match tokio::task::spawn_blocking(move || {
-                    Config::load_from_path(&load_path).map_err(anyhow::Error::from)
+                    Config::reload_from_path(&load_path, &running).map_err(anyhow::Error::from)
                 })
                 .await
                 {

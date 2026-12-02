@@ -274,6 +274,8 @@ pub fn create_test_config() -> crate::config::Config {
         database_url: None,
         database_replica_url: None,
         database: crate::config::DatabaseConfig::External {
+            username: None,
+            password: None,
             pooled_url: None,
             direct_pool: crate::config::default_direct_pool(),
             url: "Something".to_string(),
@@ -285,6 +287,8 @@ pub fn create_test_config() -> crate::config::Config {
             },
             replica_pool: None,
             fusillade: crate::config::ComponentDb::Schema {
+                username: None,
+                password: None,
                 url: None,
                 pooled_schema_mode: crate::config::PooledSchemaMode::default(),
                 pooled_url: None,
@@ -299,6 +303,8 @@ pub fn create_test_config() -> crate::config::Config {
                 replica_pool: None,
             },
             outlet: crate::config::ComponentDb::Schema {
+                username: None,
+                password: None,
                 url: None,
                 pooled_schema_mode: crate::config::PooledSchemaMode::default(),
                 pooled_url: None,
@@ -334,6 +340,8 @@ pub fn create_test_config() -> crate::config::Config {
         }],
         model_provisioning: Default::default(),
         service_accounts: Default::default(),
+        secrets_file: None,
+        secrets_report: Default::default(),
         migrations: Default::default(),
         metadata: crate::config::Metadata::default(),
         payment: None,
@@ -363,6 +371,7 @@ pub fn create_test_config() -> crate::config::Config {
         enable_analytics: true,
         analytics: crate::config::AnalyticsConfig::default(),
         enable_otel_export: false,
+        otel_exporter_otlp_headers: None,
         log_format: Default::default(),
         credits: crate::config::CreditsConfig::default(),
         batches: BatchConfig {

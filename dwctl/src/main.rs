@@ -96,12 +96,17 @@ async fn async_main() -> anyhow::Result<()> {
         Ok(config) => config,
         Err(error) => {
             let log_format = Config::figment(&args).extract_inner("log_format").unwrap_or_default();
-            let _ = telemetry::init_telemetry(false, log_format);
+            let _ = telemetry::init_telemetry(false, log_format, None);
             return Err(anyhow::Error::from(error).context("Failed to load configuration"));
         }
     };
 
-    let tracer_provider = telemetry::init_telemetry(config.enable_otel_export, config.log_format)?;
+    let tracer_provider = telemetry::init_telemetry(
+        config.enable_otel_export,
+        config.log_format,
+        config.otel_exporter_otlp_headers.as_deref(),
+    )?;
+    config.secrets_report.log();
 
     config.batches.validate();
 

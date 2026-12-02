@@ -16,6 +16,12 @@ pub struct ImageNormalizerConfig {
 
     #[serde(default)]
     pub unique_upload_keys: bool,
+
+    #[serde(default, skip_serializing)]
+    pub s3_access_key_id: Option<String>,
+
+    #[serde(default, skip_serializing)]
+    pub s3_secret_access_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -196,6 +202,8 @@ mod tests {
                 dashboard_ttl_secs: 30,
             },
             unique_upload_keys: true,
+            s3_access_key_id: None,
+            s3_secret_access_key: None,
         };
         let json = serde_json::to_string(&cfg).expect("serialize");
         let back: ImageNormalizerConfig = serde_json::from_str(&json).expect("deserialize");

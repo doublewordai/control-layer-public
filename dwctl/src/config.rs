@@ -51,6 +51,10 @@ pub struct Config {
     pub model_sources: Vec<ModelSource>,
     pub model_provisioning: ModelProvisioningConfig,
     pub service_accounts: ServiceAccountsConfig,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub secrets_file: Option<PathBuf>,
+    #[serde(skip)]
+    pub secrets_report: crate::secrets_file::Report,
     pub migrations: MigrationsConfig,
     pub metadata: Metadata,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -64,6 +68,8 @@ pub struct Config {
     #[serde(default)]
     pub analytics: AnalyticsConfig,
     pub enable_otel_export: bool,
+    #[serde(default, skip_serializing)]
+    pub otel_exporter_otlp_headers: Option<String>,
     pub log_format: LogFormat,
     pub credits: CreditsConfig,
     pub sample_files: SampleFilesConfig,
@@ -483,6 +489,28 @@ pub enum PooledSchemaMode {
     Transaction,
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct DbLogin<'a> {
+    pub username: Option<&'a str>,
+    pub password: Option<&'a str>,
+}
+
+impl DbLogin<'_> {
+    pub fn is_empty(&self) -> bool {
+        self.username.is_none() && self.password.is_none()
+    }
+
+    pub fn apply(&self, mut options: sqlx::postgres::PgConnectOptions) -> sqlx::postgres::PgConnectOptions {
+        if let Some(username) = self.username {
+            options = options.username(username);
+        }
+        if let Some(password) = self.password {
+            options = options.password(password);
+        }
+        options
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(tag = "mode", rename_all = "snake_case")]
 pub enum ComponentDb {
@@ -490,6 +518,10 @@ pub enum ComponentDb {
         name: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         url: Option<String>,
+        #[serde(default, skip_serializing)]
+        username: Option<DbSecret>,
+        #[serde(default, skip_serializing)]
+        password: Option<DbSecret>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pooled_url: Option<String>,
         #[serde(default)]
@@ -505,6 +537,10 @@ pub enum ComponentDb {
     },
     Dedicated {
         url: String,
+        #[serde(default, skip_serializing)]
+        username: Option<DbSecret>,
+        #[serde(default, skip_serializing)]
+        password: Option<DbSecret>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         replica_url: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -523,10 +559,17 @@ impl ComponentDb {
         if let Self::Schema {
             url,
             pooled_url,
+            replica_url,
             pooled_schema_mode,
             ..
         } = self
         {
+            if !self.login().is_empty() && url.is_none() && pooled_url.is_none() && replica_url.is_none() {
+                return Err(format!(
+                    "database.{component_name}.username/password apply only to the component's own url, pooled_url or replica_url; \
+                     without one it uses the main database's login"
+                ));
+            }
             if *pooled_schema_mode == PooledSchemaMode::Transaction && component_name != "fusillade" {
                 return Err(format!(
                     "database.{component_name}.pooled_schema_mode: transaction is supported only for fusillade"
@@ -561,6 +604,15 @@ impl ComponentDb {
         }
     }
 
+    pub fn login(&self) -> DbLogin<'_> {
+        match self {
+            ComponentDb::Schema { username, password, .. } | ComponentDb::Dedicated { username, password, .. } => DbLogin {
+                username: username.as_deref(),
+                password: password.as_deref(),
+            },
+        }
+    }
+
     pub fn replica_pool_settings(&self) -> &PoolSettings {
         match self {
             ComponentDb::Schema { pool, replica_pool, .. } => replica_pool.as_ref().unwrap_or(pool),
@@ -572,6 +624,8 @@ impl ComponentDb {
 pub fn default_fusillade_component() -> ComponentDb {
     ComponentDb::Schema {
         url: None,
+        username: None,
+        password: None,
         pooled_schema_mode: PooledSchemaMode::default(),
         pooled_url: None,
         replica_url: None,
@@ -591,6 +645,8 @@ pub fn default_fusillade_component() -> ComponentDb {
 pub fn default_outlet_component() -> ComponentDb {
     ComponentDb::Schema {
         url: None,
+        username: None,
+        password: None,
         pooled_schema_mode: PooledSchemaMode::default(),
         pooled_url: None,
         replica_url: None,
@@ -646,6 +702,10 @@ pub enum DatabaseConfig {
     },
     External {
         url: String,
+        #[serde(default, skip_serializing)]
+        username: Option<DbSecret>,
+        #[serde(default, skip_serializing)]
+        password: Option<DbSecret>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         replica_url: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -684,6 +744,8 @@ impl Default for DatabaseConfig {
         {
             DatabaseConfig::External {
                 url: "postgres://localhost:5432/control_layer".to_string(),
+                username: None,
+                password: None,
                 replica_url: None,
                 pooled_url: None,
                 pool: PoolSettings::default(),
@@ -713,6 +775,16 @@ impl DatabaseConfig {
         match self {
             DatabaseConfig::External { replica_url, .. } => replica_url.as_deref(),
             DatabaseConfig::Embedded { .. } => None,
+        }
+    }
+
+    pub fn main_login(&self) -> DbLogin<'_> {
+        match self {
+            DatabaseConfig::External { username, password, .. } => DbLogin {
+                username: username.as_deref(),
+                password: password.as_deref(),
+            },
+            DatabaseConfig::Embedded { .. } => DbLogin::default(),
         }
     }
 
@@ -1489,6 +1561,29 @@ pub enum DaemonMode {
 #[derive(Clone, Deserialize)]
 #[serde(transparent)]
 pub struct SensitiveDatabaseUrl(String);
+
+#[derive(Clone, Deserialize)]
+#[serde(transparent)]
+pub struct DbSecret(String);
+
+impl std::fmt::Debug for DbSecret {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("<redacted>")
+    }
+}
+
+impl std::ops::Deref for DbSecret {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for DbSecret {
+    fn from(value: &str) -> Self {
+        Self(value.to_string())
+    }
+}
 
 impl SensitiveDatabaseUrl {
     pub(crate) fn expose(&self) -> &str {
@@ -2434,6 +2529,8 @@ impl Default for Config {
             model_sources: vec![],
             model_provisioning: ModelProvisioningConfig::default(),
             service_accounts: ServiceAccountsConfig::default(),
+            secrets_file: None,
+            secrets_report: crate::secrets_file::Report::default(),
             migrations: MigrationsConfig::default(),
             metadata: Metadata::default(),
             payment: None,
@@ -2445,6 +2542,7 @@ impl Default for Config {
             enable_analytics: true,
             analytics: AnalyticsConfig::default(),
             enable_otel_export: false,
+            otel_exporter_otlp_headers: None,
             log_format: LogFormat::default(),
             credits: CreditsConfig::default(),
             sample_files: SampleFilesConfig::default(),
@@ -2662,8 +2760,33 @@ impl Config {
     }
 
     #[allow(clippy::result_large_err)]
+    pub fn reload_from_path(path: impl AsRef<Path>, running: &crate::secrets_file::Report) -> Result<Self, figment::Error> {
+        let args = Args {
+            config: path.as_ref().to_path_buf(),
+            validate: false,
+        };
+        let figment = crate::secrets_file::relayer(Self::figment(&args), running.startup_file.as_ref());
+        Self::from_figment(figment, running.file.clone(), running.startup_file.clone())
+    }
+
+    #[allow(clippy::result_large_err)]
     pub fn load(args: &Args) -> Result<Self, figment::Error> {
-        let mut config: Self = Self::figment(args).extract()?;
+        let (figment, file, startup_file) = crate::secrets_file::layer(Self::figment(args), crate::secrets_file::WAIT)?;
+        Self::from_figment(figment, file, startup_file)
+    }
+
+    #[allow(clippy::result_large_err)]
+    fn from_figment(
+        figment: Figment,
+        file: crate::secrets_file::FileStatus,
+        startup_file: Option<crate::secrets_file::SecretsFileProvider>,
+    ) -> Result<Self, figment::Error> {
+        let mut config: Self = figment.extract()?;
+        config.secrets_report = crate::secrets_file::Report {
+            file,
+            sources: crate::secrets_file::sources(&figment),
+            startup_file,
+        };
 
         if let Some(url) = config.database_url.take() {
             let pool = config.database.main_pool_settings().clone();
@@ -2672,6 +2795,10 @@ impl Config {
             let underway_pool = config.database.underway_pool_settings().clone();
             let direct_pool = config.database.direct_pool_settings().clone();
             let pooled_url = config.database.external_pooled_url().map(str::to_string);
+            let (username, password) = match &config.database {
+                DatabaseConfig::External { username, password, .. } => (username.clone(), password.clone()),
+                DatabaseConfig::Embedded { .. } => (None, None),
+            };
 
             let original_replica_pool = match &config.database {
                 DatabaseConfig::External { replica_pool, .. } => replica_pool.clone(),
@@ -2682,6 +2809,8 @@ impl Config {
 
             config.database = DatabaseConfig::External {
                 url,
+                username,
+                password,
                 replica_url,
                 pooled_url,
                 pool,
@@ -3274,6 +3403,12 @@ impl Config {
         let config_path: OsString = args.config.as_os_str().to_owned();
         Figment::new()
             .merge(Yaml::file(config_path))
+            .merge(TextEnv("IMAGE_NORMALIZER_S3_ACCESS_KEY_ID", "image_normalizer.s3_access_key_id"))
+            .merge(TextEnv(
+                "IMAGE_NORMALIZER_S3_SECRET_ACCESS_KEY",
+                "image_normalizer.s3_secret_access_key",
+            ))
+            .merge(TextEnv("OTEL_EXPORTER_OTLP_HEADERS", "otel_exporter_otlp_headers"))
             .merge(Env::prefixed("DWCTL_").split("__"))
             .merge(Env::raw().only(&["DATABASE_URL", "DATABASE_REPLICA_URL", "DATABASE_POOLED_URL"]))
             .merge(
@@ -3290,6 +3425,22 @@ impl Config {
 
     pub fn bind_address(&self) -> String {
         format!("{}:{}", self.host, self.port)
+    }
+}
+
+struct TextEnv(&'static str, &'static str);
+
+impl figment::Provider for TextEnv {
+    fn metadata(&self) -> figment::Metadata {
+        figment::Metadata::named(format!("`{}` environment variable", self.0))
+    }
+
+    fn data(&self) -> Result<figment::value::Map<figment::Profile, figment::value::Dict>, figment::Error> {
+        let dict = match std::env::var(self.0).map(|value| figment::util::nest(self.1, value.into())) {
+            Ok(figment::value::Value::Dict(_, dict)) => dict,
+            _ => figment::value::Dict::new(),
+        };
+        Ok(figment::Profile::Default.collect(dict))
     }
 }
 
@@ -3763,6 +3914,127 @@ openrouter:
                 "batch metadata key '{key}' is not forwarded, so http_analytics.{column} will never be populated for batch requests"
             );
         }
+    }
+
+    #[test]
+    fn s3_key_precedence_and_never_serialized() {
+        Jail::expect_with(|jail| {
+            jail.create_file("test.yaml", "secret_key: hello\nimage_normalizer:\n  s3_access_key_id: from-yaml\n")?;
+            let args = Args {
+                config: "test.yaml".into(),
+                validate: false,
+            };
+            let key = |args: &Args| Config::load(args).map(|c| c.image_normalizer.s3_access_key_id);
+
+            assert_eq!(key(&args)?.as_deref(), Some("from-yaml"));
+            jail.set_env("IMAGE_NORMALIZER_S3_ACCESS_KEY_ID", "0123456789");
+            assert_eq!(key(&args)?.as_deref(), Some("0123456789"), "a numeric-looking value stays a string");
+            jail.set_env("IMAGE_NORMALIZER_S3_ACCESS_KEY_ID", "from-legacy-env");
+            jail.set_env("OTEL_EXPORTER_OTLP_HEADERS", "authorization=Basic%20x");
+            assert_eq!(key(&args)?.as_deref(), Some("from-legacy-env"));
+            jail.set_env("DWCTL_IMAGE_NORMALIZER__S3_ACCESS_KEY_ID", "from-dwctl-env");
+            assert_eq!(key(&args)?.as_deref(), Some("from-dwctl-env"));
+            jail.create_file("secrets.yaml", "image_normalizer:\n  s3_access_key_id: \"from-file\"\n")?;
+            jail.set_env("DWCTL_SECRETS_FILE", "secrets.yaml");
+
+            let config = Config::load(&args)?;
+            assert_eq!(config.image_normalizer.s3_access_key_id.as_deref(), Some("from-file"));
+            assert_eq!(config.otel_exporter_otlp_headers.as_deref(), Some("authorization=Basic%20x"));
+            let sources = &config.secrets_report.sources;
+            assert!(sources.contains(&("image_normalizer.s3_access_key_id".to_string(), crate::secrets_file::Source::File)));
+            assert!(sources.contains(&("otel_exporter_otlp_headers".to_string(), crate::secrets_file::Source::Env)));
+
+            let dump = serde_json::to_string(&config).unwrap();
+            assert!(
+                !dump.contains("from-file") && !dump.contains("Basic"),
+                "credential serialized: {dump}"
+            );
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn reload_reuses_the_secrets_file_read_at_startup() {
+        Jail::expect_with(|jail| {
+            jail.create_file("test.yaml", "secret_key: hello\nsecrets_file: secrets.yaml\n")?;
+            jail.create_file("secrets.yaml", "otel_exporter_otlp_headers: \"from-file\"\n")?;
+            let running = Config::load_from_path("test.yaml")?;
+            jail.create_file("secrets.yaml", "clickhouse:\n  password: \"other\"\n")?;
+            let reloaded = Config::reload_from_path("test.yaml", &running.secrets_report)?;
+            assert_eq!(reloaded.otel_exporter_otlp_headers.as_deref(), Some("from-file"));
+            assert!(reloaded.clickhouse.is_none());
+            std::fs::remove_file("secrets.yaml").unwrap();
+            let reloaded = Config::reload_from_path("test.yaml", &reloaded.secrets_report)?;
+            assert_eq!(reloaded.otel_exporter_otlp_headers.as_deref(), Some("from-file"));
+            assert_eq!(reloaded.secrets_report.sources, running.secrets_report.sources);
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn database_logins_from_secrets_file() {
+        Jail::expect_with(|jail| {
+            jail.create_file(
+                "test.yaml",
+                "secret_key: hello\ndatabase:\n  type: external\n  url: postgres://placeholder\n  outlet:\n    mode: dedicated\n    url: postgres://outlet-host/outlet\n",
+            )?;
+            jail.create_file(
+                "secrets.yaml",
+                "database:\n  username: \"main-user\"\n  password: \"main-pass\"\n  outlet:\n    password: \"outlet-pass\"\n",
+            )?;
+            jail.set_env("DATABASE_URL", "postgres://url-user:url-pass@main-host:5433/clay");
+            jail.set_env("DWCTL_SECRETS_FILE", "secrets.yaml");
+            let config = Config::load(&Args {
+                config: "test.yaml".into(),
+                validate: false,
+            })?;
+
+            let main = config
+                .database
+                .main_login()
+                .apply(config.database.external_url().unwrap().parse().unwrap());
+            assert_eq!(main.get_username(), "main-user");
+            assert_eq!(main.get_host(), "main-host");
+            assert_eq!(main.get_port(), 5433);
+            let outlet = config.database.outlet().login();
+            assert_eq!((outlet.username, outlet.password), (None, Some("outlet-pass")));
+            let outlet = outlet.apply("postgres://outlet-user@outlet-host/outlet".parse().unwrap());
+            assert_eq!(outlet.get_username(), "outlet-user", "an unset part keeps the URL's own value");
+
+            let sources = &config.secrets_report.sources;
+            for field in ["database.username", "database.password", "database.outlet.password"] {
+                assert!(
+                    sources.contains(&(field.to_string(), crate::secrets_file::Source::File)),
+                    "{field}: {sources:?}"
+                );
+            }
+            let dump = serde_json::to_string(&config).unwrap();
+            assert!(
+                !dump.contains("main-user") && !dump.contains("main-pass") && !dump.contains("outlet-pass"),
+                "credential serialized: {dump}"
+            );
+            let debug = format!("{:?}", config.database);
+            assert!(
+                !debug.contains("main-pass") && !debug.contains("outlet-pass"),
+                "credential in Debug output"
+            );
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn schema_component_login_needs_its_own_url() {
+        let component: ComponentDb = serde_json::from_value(serde_json::json!({
+            "mode": "schema", "name": "fusillade", "password": "p"
+        }))
+        .unwrap();
+        let error = component.validate_schema_pooling("fusillade", false).unwrap_err();
+        assert!(error.contains("database.fusillade.username/password"), "{error}");
+        let component: ComponentDb = serde_json::from_value(serde_json::json!({
+            "mode": "schema", "name": "fusillade", "password": "p", "url": "postgres://h/db"
+        }))
+        .unwrap();
+        component.validate_schema_pooling("fusillade", false).unwrap();
     }
 
     #[test]

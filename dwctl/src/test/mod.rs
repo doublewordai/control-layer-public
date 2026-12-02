@@ -1607,6 +1607,8 @@ async fn test_dedicated_databases_for_components(pool: PgPool) {
     config.background_services.leader_election.enabled = false;
 
     config.database = crate::config::DatabaseConfig::External {
+        username: None,
+        password: None,
         pooled_url: None,
         direct_pool: crate::config::default_direct_pool(),
         url: "ignored".to_string(),
@@ -1614,6 +1616,8 @@ async fn test_dedicated_databases_for_components(pool: PgPool) {
         pool: PoolSettings::default(),
         replica_pool: None,
         fusillade: ComponentDb::Dedicated {
+            username: None,
+            password: None,
             pooled_url: None,
             direct_pool: crate::config::default_direct_pool(),
             url: test_dbs.fusillade_url.clone(),
@@ -1626,6 +1630,8 @@ async fn test_dedicated_databases_for_components(pool: PgPool) {
             replica_pool: None,
         },
         outlet: ComponentDb::Dedicated {
+            username: None,
+            password: None,
             pooled_url: None,
             direct_pool: crate::config::default_direct_pool(),
             url: test_dbs.outlet_url.clone(),
