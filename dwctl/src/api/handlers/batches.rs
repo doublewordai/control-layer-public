@@ -490,7 +490,8 @@ pub async fn create_batch<P: PoolProvider>(
         let mut conn = state.db.write().acquire().await.map_err(|e| Error::Internal {
             operation: format!("get db connection for credit check: {}", e),
         })?;
-        crate::api::handlers::modalities::ensure_batch_enabled(&mut conn, balance_check_id).await?;
+        crate::api::handlers::modalities::ensure_batch_enabled(&mut conn, state.key_policy_cache.account_policies(), balance_check_id)
+            .await?;
         let balance = Credits::new(&mut conn)
             .get_balance_for_admission(balance_check_id)
             .await

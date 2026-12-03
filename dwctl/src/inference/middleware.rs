@@ -157,7 +157,12 @@ pub async fn inference_middleware<P: PoolProvider + Clone + Send + Sync + 'stati
         None => false,
     };
 
-    let mut body_bytes = if scrubbed_ids || scrubbed_scheduling || scrubbed_pinned {
+    let stamped_edge_taints = match crate::edge::routing_taints(&parts.extensions) {
+        Some(taints) => set_routing_taints(&mut request_value, taints),
+        None => false,
+    };
+
+    let mut body_bytes = if scrubbed_ids || scrubbed_scheduling || scrubbed_pinned || stamped_edge_taints {
         bytes::Bytes::from(request_value.to_string())
     } else {
         body_bytes
@@ -174,17 +179,19 @@ pub async fn inference_middleware<P: PoolProvider + Clone + Send + Sync + 'stati
     let zdr =
         crate::edge::is_force_zdr(&parts.extensions) || crate::inference::zdr::is_zdr_request(&state.key_policy_cache, key_hash.as_ref());
 
-    if let Some(key) = key_hash.as_ref()
-        && state
-            .key_policy_cache
-            .disabled_modalities(key)
-            .contains(crate::modalities::Modality::Realtime)
-    {
-        return refuse(
-            modality_disabled_response(crate::modalities::Modality::Realtime),
-            "modality_disabled",
-            None,
-        );
+    if let Some(key) = key_hash.as_ref() {
+        let disabled = state.key_policy_cache.disabled_modalities(key);
+        let refused = if matches!(requested_tier, ServiceTier::Flex) && disabled.contains(crate::modalities::Modality::Flex) {
+            Some(crate::modalities::Modality::Flex)
+        } else if disabled.contains(crate::modalities::Modality::Realtime) {
+            Some(crate::modalities::Modality::Realtime)
+        } else {
+            None
+        };
+        if let Some(modality) = refused {
+            let by_operator = state.key_policy_cache.operator_disabled_modalities(key).contains(modality);
+            return refuse(modality_disabled_response(modality, by_operator), "modality_disabled", None);
+        }
     }
     if is_responses_api {
         if let Some(include) = request_value.get("include")
@@ -1059,14 +1066,14 @@ pub(crate) fn should_intercept(method: &axum::http::Method, path: &str) -> bool 
         && (path.ends_with("/responses") || path.ends_with("/completions") || path.ends_with("/messages") || path.ends_with("/embeddings"))
 }
 
-fn modality_disabled_response(modality: crate::modalities::Modality) -> Response {
+fn modality_disabled_response(modality: crate::modalities::Modality, by_operator: bool) -> Response {
     Response::builder()
         .status(StatusCode::FORBIDDEN)
         .header("content-type", "application/json")
         .body(Body::from(
             serde_json::json!({
                 "error": {
-                    "message": modality.disabled_message(),
+                    "message": modality.disabled_message(by_operator),
                     "type": "invalid_request_error",
                     "code": "modality_disabled",
                     "param": null
@@ -1194,22 +1201,22 @@ pub(crate) fn pinned_tolerations(
     key.and_then(|key| cache.tolerations(key, model))
 }
 
-pub(crate) fn set_routing_tolerations(value: &mut serde_json::Value, tolerations: &serde_json::Value) -> bool {
-    let Some(obj) = value.as_object_mut() else {
-        return false;
-    };
+fn ensure_routing_constraints_mut(value: &mut serde_json::Value) -> Option<&mut serde_json::Map<String, serde_json::Value>> {
+    let obj = value.as_object_mut()?;
     let nvext = obj.entry("nvext").or_insert_with(|| serde_json::json!({}));
     if !nvext.is_object() {
         *nvext = serde_json::json!({});
     }
-    let Some(nvext) = nvext.as_object_mut() else {
-        return false;
-    };
+    let nvext = nvext.as_object_mut()?;
     let routing = nvext.entry("routing_constraints").or_insert_with(|| serde_json::json!({}));
     if !routing.is_object() {
         *routing = serde_json::json!({});
     }
-    let Some(routing) = routing.as_object_mut() else {
+    routing.as_object_mut()
+}
+
+pub(crate) fn set_routing_tolerations(value: &mut serde_json::Value, tolerations: &serde_json::Value) -> bool {
+    let Some(routing) = ensure_routing_constraints_mut(value) else {
         return false;
     };
     if routing.get("tolerations") == Some(tolerations) {
@@ -1217,6 +1224,43 @@ pub(crate) fn set_routing_tolerations(value: &mut serde_json::Value, tolerations
     }
     routing.insert("tolerations".to_string(), tolerations.clone());
     true
+}
+
+pub(crate) fn set_routing_taints(value: &mut serde_json::Value, taints: &crate::edge::EdgeRoutingTaints) -> bool {
+    let mut preferred = serde_json::Map::with_capacity(taints.preferred_taints.len());
+    for (taint, &weight) in &taints.preferred_taints {
+        if let Some(num) = serde_json::Number::from_f64(f64::from(weight)) {
+            preferred.insert(taint.clone(), serde_json::Value::Number(num));
+        }
+    }
+    if taints.required_taints.is_empty() && preferred.is_empty() {
+        return false;
+    }
+    let Some(routing) = ensure_routing_constraints_mut(value) else {
+        return false;
+    };
+    let mut changed = false;
+    if !taints.required_taints.is_empty() {
+        let required = serde_json::Value::Array(
+            taints
+                .required_taints
+                .iter()
+                .map(|taint| serde_json::Value::String(taint.clone()))
+                .collect(),
+        );
+        if routing.get("required_taints") != Some(&required) {
+            routing.insert("required_taints".to_string(), required);
+            changed = true;
+        }
+    }
+    if !preferred.is_empty() {
+        let preferred_val = serde_json::Value::Object(preferred);
+        if routing.get("preferred_taints") != Some(&preferred_val) {
+            routing.insert("preferred_taints".to_string(), preferred_val);
+            changed = true;
+        }
+    }
+    changed
 }
 
 #[cfg(test)]
@@ -1250,6 +1294,125 @@ mod tests {
         let mut broken = serde_json::json!({"model": "m", "nvext": "not-an-object"});
         assert!(set_routing_tolerations(&mut broken, &serde_json::json!([])));
         assert_eq!(broken["nvext"]["routing_constraints"]["tolerations"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn set_routing_taints_writes_required_and_preferred_and_preserves_siblings() {
+        use crate::edge::EdgeRoutingTaints;
+        use std::collections::BTreeMap;
+
+        let empty = EdgeRoutingTaints {
+            required_taints: vec![],
+            preferred_taints: BTreeMap::new(),
+        };
+        let mut plain = serde_json::json!({"model": "m"});
+        assert!(!set_routing_taints(&mut plain, &empty));
+        assert!(plain.get("nvext").is_none());
+
+        let global_taints = EdgeRoutingTaints {
+            required_taints: vec![],
+            preferred_taints: BTreeMap::from([("region=us".to_string(), 0.5)]),
+        };
+        let mut body = serde_json::json!({
+            "model": "m",
+            "nvext": {
+                "cache_control": {"enabled": true},
+                "routing_constraints": {"region": "keep-me"}
+            }
+        });
+        assert!(set_routing_taints(&mut body, &global_taints));
+        assert_eq!(
+            body["nvext"],
+            serde_json::json!({
+                "cache_control": {"enabled": true},
+                "routing_constraints": {
+                    "region": "keep-me",
+                    "preferred_taints": {"region=us": 0.5}
+                }
+            })
+        );
+        assert!(!set_routing_taints(&mut body, &global_taints));
+
+        let us_taints = EdgeRoutingTaints {
+            required_taints: vec!["region=us".to_string(), "plane=us".to_string()],
+            preferred_taints: BTreeMap::new(),
+        };
+        let mut fresh = serde_json::json!({"model": "m"});
+        assert!(set_routing_taints(&mut fresh, &us_taints));
+        assert_eq!(
+            fresh["nvext"],
+            serde_json::json!({
+                "routing_constraints": {
+                    "required_taints": ["region=us", "plane=us"]
+                }
+            })
+        );
+
+        let mut broken = serde_json::json!({"model": "m", "nvext": "not-an-object"});
+        assert!(set_routing_taints(&mut broken, &us_taints));
+        assert_eq!(
+            broken["nvext"]["routing_constraints"]["required_taints"],
+            serde_json::json!(["region=us", "plane=us"])
+        );
+    }
+
+    #[test]
+    fn scrub_then_stamp_replaces_client_taints_and_coexists_with_tolerations() {
+        use crate::edge::EdgeRoutingTaints;
+        use std::collections::BTreeMap;
+
+        let us_taints = EdgeRoutingTaints {
+            required_taints: vec!["region=us".to_string(), "plane=us".to_string()],
+            preferred_taints: BTreeMap::new(),
+        };
+        let mut us_body = serde_json::json!({
+            "model": "m",
+            "nvext": {
+                "cache_control": {"enabled": true},
+                "routing_constraints": {
+                    "required_taints": ["region=eu", "mirror"],
+                    "preferred_taints": {"region=eu": 100.0},
+                    "tolerations": [{"operator": "Exists"}],
+                    "custom_sibling": "keep"
+                }
+            }
+        });
+        assert!(strip_scheduling_priority(&mut us_body));
+        assert!(set_routing_tolerations(&mut us_body, &serde_json::json!([])));
+        assert!(set_routing_taints(&mut us_body, &us_taints));
+        assert_eq!(
+            us_body["nvext"],
+            serde_json::json!({
+                "cache_control": {"enabled": true},
+                "routing_constraints": {
+                    "custom_sibling": "keep",
+                    "tolerations": [],
+                    "required_taints": ["region=us", "plane=us"]
+                }
+            })
+        );
+        assert!(us_body["nvext"]["routing_constraints"].get("preferred_taints").is_none());
+
+        let global_taints = EdgeRoutingTaints {
+            required_taints: vec![],
+            preferred_taints: BTreeMap::from([("region=us".to_string(), 0.5)]),
+        };
+        let mut global_body = serde_json::json!({
+            "model": "m",
+            "nvext": {
+                "routing_constraints": {
+                    "required_taints": ["evil"],
+                    "preferred_taints": {"evil": 99.0}
+                }
+            }
+        });
+        assert!(strip_scheduling_priority(&mut global_body));
+        assert!(set_routing_taints(&mut global_body, &global_taints));
+        assert_eq!(
+            global_body["nvext"]["routing_constraints"],
+            serde_json::json!({"preferred_taints": {"region=us": 0.5}})
+        );
+        assert!(global_body["nvext"]["routing_constraints"].get("required_taints").is_none());
     }
 
     #[test]
@@ -1553,6 +1716,12 @@ mod tests {
     fn test_should_intercept_completions() {
         assert!(should_intercept(&axum::http::Method::POST, "/v1/completions"));
         assert!(should_intercept(&axum::http::Method::POST, "/completions"));
+    }
+
+    #[test]
+    fn test_should_intercept_messages() {
+        assert!(should_intercept(&axum::http::Method::POST, "/v1/messages"));
+        assert!(should_intercept(&axum::http::Method::POST, "/messages"));
     }
 
     #[test]

@@ -75,6 +75,8 @@ pub struct OrganizationResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub disabled_modalities: Option<Vec<crate::modalities::Modality>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub operator_locks: Option<crate::account_policies::OperatorLocks>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub toleration_preset: Option<String>,
 }
 
@@ -87,6 +89,7 @@ impl OrganizationResponse {
             auto_join_enabled: None,
             members_can_create_keys: None,
             disabled_modalities: None,
+            operator_locks: None,
             toleration_preset: None,
         }
     }
@@ -113,6 +116,17 @@ impl OrganizationResponse {
 
     pub fn with_disabled_modalities(mut self, disabled: crate::modalities::ModalitySet) -> Self {
         self.disabled_modalities = Some(disabled.to_vec());
+        self
+    }
+
+    pub fn with_operator_locks(mut self, locks: crate::account_policies::AccountLocks) -> Self {
+        if locks.is_empty() {
+            return self;
+        }
+        self.user.zero_data_retention |= locks.zero_data_retention;
+        let stored: crate::modalities::ModalitySet = self.disabled_modalities.iter().flatten().copied().collect();
+        self.disabled_modalities = Some(stored.union(locks.disabled_modalities).to_vec());
+        self.operator_locks = Some(locks.into());
         self
     }
 

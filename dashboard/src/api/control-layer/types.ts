@@ -1591,7 +1591,12 @@ export interface SyncedKey {
 
 export type OrgMemberRole = "owner" | "admin" | "member";
 
-export type Modality = "realtime" | "batch";
+export type Modality = "realtime" | "batch" | "flex";
+
+export interface OperatorLocks {
+  zero_data_retention: boolean;
+  disabled_modalities: Modality[];
+}
 
 export interface SchedulingTolerationPreset {
   id: string;
@@ -1618,6 +1623,7 @@ export interface Organization extends User {
   member_count?: number;
   pending_email_change?: PendingEmailChange;
   disabled_modalities?: Modality[];
+  operator_locks?: OperatorLocks;
   members_can_create_keys?: boolean;
   toleration_preset?: string | null;
 }

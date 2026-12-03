@@ -452,6 +452,7 @@ pub async fn get_organization<P: PoolProvider>(
         .with_auto_join_enabled(auto_join_enabled)
         .with_members_can_create_keys(members_can_create_keys)
         .with_disabled_modalities(disabled_modalities)
+        .with_operator_locks(state.key_policy_cache.account_policies().get(id))
         .with_toleration_preset(toleration_preset);
     if let Some(pending) = pending_email_change {
         response = response.with_pending_email_change(PendingEmailChangeResponse::from(pending));
@@ -549,6 +550,12 @@ pub async fn update_organization<P: PoolProvider>(
             resource: format!("disabled modalities for organization {id}"),
         });
     }
+
+    refuse_undoing_operator_locks(
+        state.key_policy_cache.account_policies().get(id),
+        data.zero_data_retention,
+        data.disabled_modalities.as_deref(),
+    )?;
 
     let mut users_repo = Users::new(&mut pool_conn);
     let current_org = users_repo.get_by_id(id).await?.ok_or_else(|| Error::NotFound {
@@ -707,6 +714,7 @@ pub async fn update_organization<P: PoolProvider>(
         .with_auto_join_enabled(auto_join_enabled)
         .with_members_can_create_keys(members_can_create_keys)
         .with_disabled_modalities(disabled_modalities)
+        .with_operator_locks(state.key_policy_cache.account_policies().get(id))
         .with_toleration_preset(toleration_preset);
     if let Some(info) = pending_email_change {
         response = response.with_pending_email_change(info);
@@ -1494,6 +1502,7 @@ pub async fn list_user_organizations<P: PoolProvider>(
     let org_ids: Vec<UserId> = memberships.iter().map(|m| m.organization_id).collect();
     let mut users_repo = Users::new(&mut pool_conn);
     let org_map = users_repo.get_bulk(org_ids).await?;
+    let account_policies = state.key_policy_cache.account_policies();
 
     let summaries: Vec<crate::api::models::organizations::OrganizationSummary> = memberships
         .iter()
@@ -1505,7 +1514,7 @@ pub async fn list_user_organizations<P: PoolProvider>(
                     name: o.username.clone(),
                     can_manage_keys: matches!(m.role.as_str(), "owner" | "admin") || manage_keys_orgs.contains(&o.id),
                     role: m.role.clone(),
-                    zero_data_retention: o.zero_data_retention,
+                    zero_data_retention: o.zero_data_retention || account_policies.get(o.id).zero_data_retention,
                     verified: o.verified,
                 })
         })
@@ -2522,6 +2531,27 @@ fn email_change_html(status: StatusCode, message: &str) -> axum::response::Respo
 
 fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+pub(crate) fn refuse_undoing_operator_locks(
+    locks: crate::account_policies::AccountLocks,
+    zero_data_retention: Option<bool>,
+    disabled_modalities: Option<&[crate::modalities::Modality]>,
+) -> Result<()> {
+    if locks.zero_data_retention && zero_data_retention == Some(false) {
+        return Err(Error::OperatorLocked {
+            message: "Zero data retention is set for this account by the platform operator and cannot be turned off.".to_string(),
+        });
+    }
+    if let Some(requested) = disabled_modalities {
+        let requested: crate::modalities::ModalitySet = requested.iter().copied().collect();
+        if let Some(locked) = locks.disabled_modalities.to_vec().into_iter().find(|m| !requested.contains(*m)) {
+            return Err(Error::OperatorLocked {
+                message: format!("'{locked}' is disabled for this account by the platform operator and cannot be re-enabled."),
+            });
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

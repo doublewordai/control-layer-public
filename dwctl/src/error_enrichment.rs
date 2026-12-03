@@ -217,7 +217,47 @@ pub async fn error_enrichment_middleware(
         }
     }
 
+    if response.status() == StatusCode::NOT_FOUND
+        && matches!(response.extensions().get::<ErrorOrigin>(), Some(ErrorOrigin::Provider))
+        && model_name.is_some()
+    {
+        return answer_provider_404(response, span_model.as_deref()).await;
+    }
+
     response
+}
+
+const DYNAMO_NO_WORKER_MESSAGE: &str = "Model not found";
+
+const MAX_PROVIDER_404_BODY: usize = 64 * 1024;
+
+async fn answer_provider_404(response: Response<Body>, model: Option<&str>) -> Response<Body> {
+    let (mut parts, body) = response.into_parts();
+    let bytes = match axum::body::to_bytes(body, MAX_PROVIDER_404_BODY).await {
+        Ok(bytes) => bytes,
+        Err(_) => {
+            parts.headers.remove(axum::http::header::CONTENT_LENGTH);
+            return Response::from_parts(parts, Body::empty());
+        }
+    };
+    let no_worker = serde_json::from_slice::<serde_json::Value>(&bytes).is_ok_and(|body| {
+        let message = body
+            .get("error")
+            .and_then(|error| error.get("message"))
+            .or_else(|| body.get("message"));
+        message.and_then(serde_json::Value::as_str) == Some(DYNAMO_NO_WORKER_MESSAGE)
+    });
+    if !no_worker {
+        return Response::from_parts(parts, Body::from(bytes));
+    }
+    metrics::counter!(
+        "dwctl_provider_no_worker_rewrites_total",
+        "model" => model.unwrap_or("unknown").to_string()
+    )
+    .increment(1);
+    let mut out = onwards::errors::OnwardsErrorResponse::no_capacity().into_response();
+    *out.extensions_mut() = parts.extensions;
+    out
 }
 
 static LAST_BOUNDARY_RESYNC_EPOCH_SECS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -1172,6 +1212,109 @@ mod tests {
 
         assert_eq!(response.status_code().as_u16(), 404);
         assert_eq!(response.text(), "Not Found");
+    }
+
+    #[dwctl_test_macros::test]
+    #[test_log::test]
+    async fn test_error_enrichment_answers_dynamo_no_worker_404_as_no_capacity(pool: PgPool) {
+        use tower::ServiceExt;
+
+        const DYNAMO_NO_WORKER: &str = r#"{"message":"Model not found","type":"not_found","code":404}"#;
+        const STRICT_TRUSTED_NO_WORKER: &str =
+            r#"{"error":{"message":"Model not found","type":"not_found_error","param":null,"code":null}}"#;
+        const STRICT_UNTRUSTED_404: &str = r#"{"error":{"message":"Not found","type":"not_found_error","param":null,"code":null}}"#;
+        const OTHER_PROVIDER_404: &str = r#"{"error":{"message":"The model `m` does not exist","type":"invalid_request_error"}}"#;
+
+        let router = axum::Router::new()
+            .route(
+                "/ai/v1/chat/completions",
+                axum::routing::post(|headers: axum::http::HeaderMap| async move {
+                    let case = headers
+                        .get("x-test-case")
+                        .and_then(|v| v.to_str().ok())
+                        .unwrap_or_default()
+                        .to_string();
+                    let (body, origin) = match case.as_str() {
+                        "dynamo" => (DYNAMO_NO_WORKER, ErrorOrigin::Provider),
+                        "strict-trusted" => (STRICT_TRUSTED_NO_WORKER, ErrorOrigin::Provider),
+                        "strict-untrusted" => (STRICT_UNTRUSTED_404, ErrorOrigin::Provider),
+                        "other-provider" => (OTHER_PROVIDER_404, ErrorOrigin::Provider),
+                        _ => (
+                            DYNAMO_NO_WORKER,
+                            ErrorOrigin::Gateway {
+                                code: "model_not_found".to_string(),
+                            },
+                        ),
+                    };
+                    let mut response = axum::response::Response::builder()
+                        .status(StatusCode::NOT_FOUND)
+                        .header("content-type", "application/json")
+                        .body(axum::body::Body::from(body))
+                        .unwrap();
+                    response.extensions_mut().insert(origin);
+                    response
+                }),
+            )
+            .layer(axum::middleware::from_fn_with_state(
+                sqlx_pool_router::DynPools::new(pool.clone()),
+                crate::error_enrichment::error_enrichment_middleware,
+            ));
+
+        let send = |case: &'static str, fast_path: bool| {
+            let router = router.clone();
+            async move {
+                let body = if fast_path {
+                    Body::from("not-json-at-all")
+                } else {
+                    Body::from(r#"{"model":"m"}"#)
+                };
+                let mut req = Request::builder()
+                    .method(axum::http::Method::POST)
+                    .uri("/ai/v1/chat/completions")
+                    .header("authorization", "Bearer test-key")
+                    .header("content-type", "application/json")
+                    .header("x-test-case", case)
+                    .body(body)
+                    .unwrap();
+                if fast_path {
+                    req.extensions_mut().insert(ServingName {
+                        requested: "m".to_string(),
+                        model: "m".to_string(),
+                        class: None,
+                    });
+                }
+                let response = router.oneshot(req).await.unwrap();
+                let status = response.status();
+                let retry_after = response.headers().get("retry-after").map(|v| v.to_str().unwrap().to_string());
+                let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+                (status, retry_after, String::from_utf8(bytes.to_vec()).unwrap())
+            }
+        };
+
+        for fast_path in [true, false] {
+            for case in ["dynamo", "strict-trusted"] {
+                let (status, retry_after, body) = send(case, fast_path).await;
+                assert_eq!(status.as_u16(), 529, "{case} fast_path={fast_path}");
+                assert_eq!(retry_after.as_deref(), Some("30"), "{case} fast_path={fast_path}");
+                let body: serde_json::Value = serde_json::from_str(&body).unwrap();
+                assert_eq!(body["error"]["code"], "no_capacity");
+                assert_eq!(body["error"]["type"], "overloaded_error");
+            }
+
+            for (case, expected) in [("strict-untrusted", STRICT_UNTRUSTED_404), ("other-provider", OTHER_PROVIDER_404)] {
+                let (status, retry_after, body) = send(case, fast_path).await;
+                assert_eq!(status, StatusCode::NOT_FOUND, "{case} fast_path={fast_path}");
+                assert_eq!(retry_after, None);
+                assert_eq!(body, expected, "{case}: any other provider 404 keeps its body");
+            }
+
+            let (status, _, _) = send("gateway", fast_path).await;
+            assert_eq!(
+                status,
+                StatusCode::NOT_FOUND,
+                "onwards' own 404 is unchanged (fast_path={fast_path})"
+            );
+        }
     }
 
     #[dwctl_test_macros::test]

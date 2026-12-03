@@ -27,6 +27,7 @@ pub mod limits;
 pub mod log_redaction;
 mod metrics;
 pub use metrics::allocator as allocator_metrics;
+pub mod account_policies;
 pub mod migrations;
 pub mod modalities;
 pub mod model_provisioning;
@@ -3024,6 +3025,7 @@ async fn setup_background_services(input: BackgroundServicesInput) -> anyhow::Re
 
     let key_policy_cache =
         crate::sync::key_policy::initial_cache(&db_pools.write(), crate::scheduling::TolerationPresets::new(&config.scheduling)).await?;
+    key_policy_cache.replace_account_policies(&config.account_policies);
     if config.background_services.key_policy_sync.enabled {
         let policy_pool = dyn_pools.clone();
         let policy_listener_pool = direct_pools.clone();

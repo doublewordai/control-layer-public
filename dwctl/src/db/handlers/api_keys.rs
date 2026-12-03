@@ -2379,6 +2379,7 @@ mod tests {
             keystore: None,
             scheduling: Default::default(),
             edge: Default::default(),
+            account_policies: Default::default(),
         };
         crate::seed_database(&config.model_sources, &pool).await.unwrap();
 

@@ -68,6 +68,14 @@ pub fn build_leg_body(ctx: &RequestContext, token_ids: &[u32], max_tokens: Optio
         "stream_options": {"include_usage": true},
         "nvext": {"agent_hints": {"priority": priority}},
     });
+    if let Some(routing_constraints) = ctx
+        .body
+        .get("nvext")
+        .and_then(|nvext| nvext.get("routing_constraints"))
+        .filter(|v| v.is_object())
+    {
+        body["nvext"]["routing_constraints"] = routing_constraints.clone();
+    }
     if let Some(max_tokens) = max_tokens {
         body["max_tokens"] = json!(max_tokens);
     }
@@ -230,8 +238,34 @@ mod tests {
         assert_eq!(body["stream"], true);
         assert_eq!(body["stream_options"]["include_usage"], true);
         assert_eq!(body["nvext"]["agent_hints"]["priority"], 100);
+        assert!(body["nvext"].get("routing_constraints").is_none());
         assert!(body.get("priority").is_none(), "top-level priority is not a dynamo field");
         assert_eq!(body["max_tokens"], 400);
+    }
+
+    #[test]
+    fn leg_body_preserves_nvext_routing_constraints() {
+        let original = json!({
+            "model": "dsv4-flash",
+            "stream": true,
+            "nvext": {
+                "routing_constraints": {
+                    "tolerations": [],
+                    "required_taints": ["region=us", "plane=us"],
+                    "preferred_taints": {"region=us": 0.5}
+                }
+            }
+        });
+        let body = build_leg_body(&ctx(original), &[1, 2, 3], Some(200), 100);
+        assert_eq!(body["nvext"]["agent_hints"]["priority"], 100);
+        assert_eq!(
+            body["nvext"]["routing_constraints"],
+            json!({
+                "tolerations": [],
+                "required_taints": ["region=us", "plane=us"],
+                "preferred_taints": {"region=us": 0.5}
+            })
+        );
     }
 
     #[test]

@@ -280,6 +280,41 @@ describe("MyOrganization", () => {
     ).toBeDisabled();
   });
 
+  it("locks the modalities an administrator holds, even for an owner", async () => {
+    server.use(userWithOrg("owner"));
+    server.use(
+      http.get("/admin/api/v1/organizations/:id", () =>
+        HttpResponse.json({
+          id: ORG_ID,
+          username: "acme-corp",
+          display_name: ORG_NAME,
+          email: "contact@acme.com",
+          created_at: "2025-01-15T10:00:00Z",
+          member_count: 3,
+          zero_data_retention: true,
+          disabled_modalities: ["batch"],
+          operator_locks: {
+            zero_data_retention: true,
+            disabled_modalities: ["batch"],
+          },
+        }),
+      ),
+    );
+    const { container } = render(<MyOrganization />, {
+      wrapper: createWrapper(),
+    });
+
+    const batchSwitch = await waitFor(() =>
+      within(container).getByRole("switch", { name: "Batch API" }),
+    );
+    expect(batchSwitch).not.toBeChecked();
+    expect(batchSwitch).toBeDisabled();
+    expect(container.textContent).toMatch(/disabled by an administrator/i);
+    expect(
+      within(container).getByRole("switch", { name: "Flex processing" }),
+    ).toBeEnabled();
+  });
+
   it("flags a pending email change on the org header", async () => {
     server.use(userWithOrg("owner"));
     server.use(

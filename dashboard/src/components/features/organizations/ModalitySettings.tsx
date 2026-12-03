@@ -1,4 +1,4 @@
-import { Zap, Layers } from "lucide-react";
+import { Zap, Layers, Clock } from "lucide-react";
 import { useUpdateOrganization } from "@/api/control-layer/hooks";
 import type { Modality, Organization } from "@/api/control-layer/types";
 import { Switch } from "@/components/ui/switch";
@@ -23,6 +23,13 @@ const MODALITIES: {
     icon: Zap,
   },
   {
+    value: "flex",
+    label: "Flex processing",
+    description:
+      'Requests sent with service_tier "flex" to the chat completions and responses endpoints.',
+    icon: Clock,
+  },
+  {
     value: "batch",
     label: "Batch API",
     description:
@@ -37,6 +44,9 @@ export function ModalitySettings({
 }: ModalitySettingsProps) {
   const updateOrg = useUpdateOrganization();
   const disabled = new Set<Modality>(organization.disabled_modalities ?? []);
+  const locked = new Set<Modality>(
+    organization.operator_locks?.disabled_modalities ?? [],
+  );
 
   const setEnabled = async (modality: Modality, enabled: boolean) => {
     const next = new Set(disabled);
@@ -62,6 +72,7 @@ export function ModalitySettings({
       <div className="divide-y divide-gray-200">
         {MODALITIES.map(({ value, label, description, icon: Icon }) => {
           const enabled = !disabled.has(value);
+          const isLocked = locked.has(value);
           const id = `modality-${value}`;
           return (
             <div
@@ -85,14 +96,14 @@ export function ModalitySettings({
               <div className="flex items-center gap-2 shrink-0">
                 {!enabled && (
                   <span className="text-xs text-red-600 font-medium">
-                    Disabled
+                    {isLocked ? "Disabled by an administrator" : "Disabled"}
                   </span>
                 )}
                 <Switch
                   id={id}
                   checked={enabled}
                   onCheckedChange={(checked) => void setEnabled(value, checked)}
-                  disabled={!canEdit || updateOrg.isPending}
+                  disabled={!canEdit || isLocked || updateOrg.isPending}
                   aria-label={label}
                 />
               </div>

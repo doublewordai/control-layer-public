@@ -10,30 +10,38 @@ use utoipa::ToSchema;
 pub enum Modality {
     Realtime,
     Batch,
+    Flex,
 }
 
 impl Modality {
-    pub const ALL: [Modality; 2] = [Modality::Realtime, Modality::Batch];
+    pub const ALL: [Modality; 3] = [Modality::Realtime, Modality::Batch, Modality::Flex];
 
     pub fn as_str(self) -> &'static str {
         match self {
             Modality::Realtime => "realtime",
             Modality::Batch => "batch",
+            Modality::Flex => "flex",
         }
     }
 
-    pub fn disabled_message(self) -> String {
+    pub fn disabled_message(self, by_operator: bool) -> String {
         let surface = match self {
             Modality::Realtime => "Realtime inference",
             Modality::Batch => "The batch API",
+            Modality::Flex => "Flex processing",
         };
-        format!("{surface} is disabled for this organization. An organization owner can re-enable it in the organization settings.")
+        if by_operator {
+            format!("{surface} has been disabled for this account by the platform operator.")
+        } else {
+            format!("{surface} is disabled for this organization. An organization owner can re-enable it in the organization settings.")
+        }
     }
 
     fn bit(self) -> u8 {
         match self {
-            Modality::Realtime => 0b01,
-            Modality::Batch => 0b10,
+            Modality::Realtime => 0b001,
+            Modality::Batch => 0b010,
+            Modality::Flex => 0b100,
         }
     }
 }
@@ -45,7 +53,7 @@ impl fmt::Display for Modality {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("unknown modality '{0}'; expected one of: realtime, batch")]
+#[error("unknown modality '{0}'; expected one of: realtime, batch, flex")]
 pub struct UnknownModality(pub String);
 
 impl FromStr for Modality {
@@ -75,6 +83,10 @@ impl ModalitySet {
 
     pub fn is_empty(self) -> bool {
         self.0 == 0
+    }
+
+    pub fn union(self, other: ModalitySet) -> ModalitySet {
+        ModalitySet(self.0 | other.0)
     }
 
     pub fn to_vec(self) -> Vec<Modality> {
@@ -126,7 +138,10 @@ mod tests {
         assert!(ModalitySet::from_db(&[]).is_empty());
         assert_eq!(
             Modality::ALL.into_iter().collect::<ModalitySet>().to_vec(),
-            vec![Modality::Realtime, Modality::Batch]
+            vec![Modality::Realtime, Modality::Batch, Modality::Flex]
         );
+        let flex: ModalitySet = [Modality::Flex].into_iter().collect();
+        let both = ModalitySet::from_db(&["batch".to_string()]).union(flex);
+        assert_eq!(both.to_vec(), vec![Modality::Batch, Modality::Flex]);
     }
 }

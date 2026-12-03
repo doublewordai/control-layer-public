@@ -74,8 +74,14 @@ pub enum Error {
         message: String,
     },
 
-    #[error("{modality} is disabled for this organization")]
-    ModalityDisabled { modality: crate::modalities::Modality },
+    #[error("{modality} is disabled for this account")]
+    ModalityDisabled {
+        modality: crate::modalities::Modality,
+        by_operator: bool,
+    },
+
+    #[error("Locked by the platform operator: {message}")]
+    OperatorLocked { message: String },
 
     #[error("Too many requests: {message}")]
     TooManyRequests { message: String },
@@ -122,6 +128,7 @@ impl Error {
             Error::ModelAccessDenied { .. } => StatusCode::FORBIDDEN,
             Error::ModalityAccessDenied { .. } => StatusCode::FORBIDDEN,
             Error::ModalityDisabled { .. } => StatusCode::FORBIDDEN,
+            Error::OperatorLocked { .. } => StatusCode::FORBIDDEN,
             Error::TooManyRequests { .. } => StatusCode::TOO_MANY_REQUESTS,
             Error::ServiceUnavailable { .. } => StatusCode::SERVICE_UNAVAILABLE,
             Error::NotImplemented { .. } => StatusCode::NOT_IMPLEMENTED,
@@ -185,7 +192,8 @@ impl Error {
             Error::SpendCapExceeded { message } => message.clone(),
             Error::ModelAccessDenied { message, .. } => message.clone(),
             Error::ModalityAccessDenied { message, .. } => message.clone(),
-            Error::ModalityDisabled { modality } => modality.disabled_message(),
+            Error::ModalityDisabled { modality, by_operator } => modality.disabled_message(*by_operator),
+            Error::OperatorLocked { message } => message.clone(),
             Error::TooManyRequests { message } => message.clone(),
             Error::ServiceUnavailable { message } => message.clone(),
             Error::NotImplemented { message } => message.clone(),
@@ -232,7 +240,10 @@ impl IntoResponse for Error {
                 tracing::info!("Modality access denied error: {}", self);
             }
             Error::ModalityDisabled { .. } => {
-                tracing::info!("Modality disabled for organization: {}", self);
+                tracing::info!("Modality disabled for account: {}", self);
+            }
+            Error::OperatorLocked { .. } => {
+                tracing::info!("Update refused by operator lock: {}", self);
             }
             Error::TooManyRequests { .. } => {
                 tracing::info!("Rate limit exceeded: {}", self);

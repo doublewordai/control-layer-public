@@ -268,6 +268,7 @@ pub async fn get_user<P: PoolProvider>(
         if !org_ids.is_empty() {
             let mut users_repo = Users::new(&mut pool_conn);
             let org_map = users_repo.get_bulk(org_ids).await?;
+            let account_policies = state.key_policy_cache.account_policies();
 
             let summaries: Vec<crate::api::models::organizations::OrganizationSummary> = memberships
                 .iter()
@@ -279,7 +280,7 @@ pub async fn get_user<P: PoolProvider>(
                             name: org.display_name.clone().unwrap_or_else(|| org.username.clone()),
                             can_manage_keys: matches!(m.role.as_str(), "owner" | "admin") || manage_keys_orgs.contains(&m.organization_id),
                             role: m.role.clone(),
-                            zero_data_retention: org.zero_data_retention,
+                            zero_data_retention: org.zero_data_retention || account_policies.get(m.organization_id).zero_data_retention,
                             verified: org.verified,
                         })
                 })
@@ -422,6 +423,12 @@ pub async fn update_user<P: PoolProvider>(
             resource: format!("user data for user {user_id}"),
         });
     }
+
+    crate::api::handlers::organizations::refuse_undoing_operator_locks(
+        state.key_policy_cache.account_policies().get(user_id),
+        user_data.zero_data_retention,
+        None,
+    )?;
 
     if let Some(roles) = &user_data.roles {
         refuse_service_roles(roles)?;

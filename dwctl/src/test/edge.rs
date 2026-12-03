@@ -1,5 +1,5 @@
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::time::{Duration, Instant};
 
 use axum::http::StatusCode;
@@ -368,6 +368,8 @@ async fn test_edge_mode_per_host_routing_zdr_and_self_hosted_only(pool: PgPool) 
             proxy_to_primary: true,
             force_zdr: false,
             self_hosted_only: false,
+            preferred_taints: BTreeMap::from([("region=us".to_string(), 0.5)]),
+            ..EdgeHostPolicy::default()
         },
     );
     hosts.insert(
@@ -376,6 +378,8 @@ async fn test_edge_mode_per_host_routing_zdr_and_self_hosted_only(pool: PgPool) 
             proxy_to_primary: false,
             force_zdr: true,
             self_hosted_only: true,
+            required_taints: vec!["region=us".to_string(), "plane=us".to_string()],
+            ..EdgeHostPolicy::default()
         },
     );
 
@@ -476,7 +480,7 @@ async fn test_edge_mode_per_host_routing_zdr_and_self_hosted_only(pool: PgPool) 
         "local /ai/v1/models must list local-model: {models_json}"
     );
 
-    let outbox_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM analytics_outbox")
+    let outbox_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM analytics_outbox WHERE payload->>'uri' NOT LIKE '%/models'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -488,7 +492,13 @@ async fn test_edge_mode_per_host_routing_zdr_and_self_hosted_only(pool: PgPool) 
         .add_header("authorization", format!("Bearer {api_key}"))
         .json(&json!({
             "model": "local-model",
-            "messages": [{"role": "user", "content": "hello local"}]
+            "messages": [{"role": "user", "content": "hello local"}],
+            "nvext": {
+                "routing_constraints": {
+                    "required_taints": ["evil"],
+                    "preferred_taints": {"evil": 99.0}
+                }
+            }
         }))
         .await;
     resp.assert_status_ok();
@@ -496,10 +506,20 @@ async fn test_edge_mode_per_host_routing_zdr_and_self_hosted_only(pool: PgPool) 
         resp.json::<serde_json::Value>()["choices"][0]["message"]["content"],
         "from-local-dynamo"
     );
+    {
+        let dynamo_reqs = local_dynamo_mock.received_requests().await.unwrap();
+        assert_eq!(dynamo_reqs.len(), 1);
+        let upstream_body: serde_json::Value = serde_json::from_slice(&dynamo_reqs[0].body).unwrap();
+        assert_eq!(
+            upstream_body["nvext"]["routing_constraints"],
+            json!({"preferred_taints": {"region=us": 0.5}}),
+            "api.example.com must scrub client taints and stamp only host preferred_taints"
+        );
+    }
 
     assert!(
         poll_until(Duration::from_secs(10), || async {
-            let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM analytics_outbox")
+            let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM analytics_outbox WHERE payload->>'uri' NOT LIKE '%/models'")
                 .fetch_one(&pool)
                 .await
                 .unwrap_or(0);
@@ -556,7 +576,13 @@ async fn test_edge_mode_per_host_routing_zdr_and_self_hosted_only(pool: PgPool) 
         .add_header("authorization", format!("Bearer {api_key}"))
         .json(&json!({
             "model": "unlisted-local-model",
-            "messages": [{"role": "user", "content": secret_prompt}]
+            "messages": [{"role": "user", "content": secret_prompt}],
+            "nvext": {
+                "routing_constraints": {
+                    "required_taints": ["region=eu"],
+                    "preferred_taints": {"region=eu": 10.0}
+                }
+            }
         }))
         .await;
     resp.assert_status_ok();
@@ -564,6 +590,45 @@ async fn test_edge_mode_per_host_routing_zdr_and_self_hosted_only(pool: PgPool) 
         resp.json::<serde_json::Value>()["choices"][0]["message"]["content"],
         "from-local-dynamo"
     );
+
+    let resp = server
+        .post("/ai/v1/responses")
+        .add_header("host", "api.regional.example.com")
+        .add_header("authorization", format!("Bearer {api_key}"))
+        .json(&json!({
+            "model": "local-model",
+            "input": "hello responses",
+            "nvext": {"routing_constraints": {"required_taints": ["evil"]}}
+        }))
+        .await;
+    resp.assert_status_ok();
+
+    let resp = server
+        .post("/ai/v1/messages")
+        .add_header("host", "api.regional.example.com")
+        .add_header("x-api-key", &api_key)
+        .add_header("anthropic-version", "2023-06-01")
+        .json(&json!({
+            "model": "local-model",
+            "max_tokens": 32,
+            "messages": [{"role": "user", "content": "hello anthropic"}],
+            "nvext": {"routing_constraints": {"required_taints": ["evil"]}}
+        }))
+        .await;
+    resp.assert_status_ok();
+
+    {
+        let dynamo_reqs = local_dynamo_mock.received_requests().await.unwrap();
+        assert_eq!(dynamo_reqs.len(), 4, "expected 1 global + 3 regional Dynamo requests");
+        for (idx, req) in dynamo_reqs.iter().skip(1).enumerate() {
+            let upstream_body: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+            assert_eq!(
+                upstream_body["nvext"]["routing_constraints"],
+                json!({"required_taints": ["region=us", "plane=us"]}),
+                "regional request #{idx} must carry ONLY host required_taints through to Dynamo"
+            );
+        }
+    }
 
     assert!(
         poll_until(Duration::from_secs(10), || async {

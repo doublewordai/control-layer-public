@@ -50,6 +50,7 @@ Set `stream: true` to receive partial responses as server-sent events.",
         (status = 403, description = "Your API key does not have access to the requested model.", body = extra_types::OpenAIErrorResponse),
         (status = 404, description = "The specified model does not exist. Use `GET /models` to list available models.", body = extra_types::OpenAIErrorResponse),
         (status = 429, description = "Rate limit exceeded. Back off and retry after a short delay.", body = extra_types::OpenAIErrorResponse),
+        (status = 529, description = "No capacity for the model right now (code `no_capacity`), for example while it restarts. Retry after the `Retry-After` header.", body = extra_types::OpenAIErrorResponse),
         (status = 500, description = "An unexpected error occurred. Retry the request or contact support if the issue persists.", body = extra_types::OpenAIErrorResponse),
     ),
     security(("BearerAuth" = []))
@@ -74,6 +75,7 @@ Input can be a single string or an array of strings. Each input produces one emb
         (status = 403, description = "Your API key does not have access to the requested model.", body = extra_types::OpenAIErrorResponse),
         (status = 404, description = "The specified model does not exist. Use `GET /models` to list available models.", body = extra_types::OpenAIErrorResponse),
         (status = 429, description = "Rate limit exceeded. Back off and retry after a short delay.", body = extra_types::OpenAIErrorResponse),
+        (status = 529, description = "No capacity for the model right now (code `no_capacity`), for example while it restarts. Retry after the `Retry-After` header.", body = extra_types::OpenAIErrorResponse),
         (status = 500, description = "An unexpected error occurred. Retry the request or contact support if the issue persists.", body = extra_types::OpenAIErrorResponse),
     ),
     security(("BearerAuth" = []))
@@ -154,6 +156,7 @@ Set `stream: true` to receive partial responses as server-sent events.
         (status = 403, description = "Your API key does not have access to the requested model.", body = extra_types::OpenAIErrorResponse),
         (status = 404, description = "The specified model does not exist. Use `GET /models` to list available models.", body = extra_types::OpenAIErrorResponse),
         (status = 429, description = "Rate limit exceeded. Back off and retry after a short delay.", body = extra_types::OpenAIErrorResponse),
+        (status = 529, description = "No capacity for the model right now (code `no_capacity`), for example while it restarts. Retry after the `Retry-After` header.", body = extra_types::OpenAIErrorResponse),
         (status = 500, description = "An unexpected error occurred. Retry the request or contact support if the issue persists.", body = extra_types::OpenAIErrorResponse),
     ),
     security(("BearerAuth" = []))

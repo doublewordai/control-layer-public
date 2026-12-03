@@ -7,7 +7,7 @@ use figment::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     ffi::OsString,
     path::{Path, PathBuf},
     sync::Arc,
@@ -111,6 +111,8 @@ pub struct Config {
     pub scheduling: SchedulingConfig,
     #[serde(default)]
     pub edge: EdgeConfig,
+    #[serde(default)]
+    pub account_policies: std::collections::HashMap<crate::types::UserId, crate::account_policies::AccountPolicy>,
 }
 
 pub const DEFAULT_EDGE_PROXY_CONNECT_TIMEOUT_SECS: u64 = 10;
@@ -154,12 +156,14 @@ impl Default for EdgeConfig {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct EdgeHostPolicy {
     pub proxy_to_primary: bool,
     pub force_zdr: bool,
     pub self_hosted_only: bool,
+    pub required_taints: Vec<String>,
+    pub preferred_taints: BTreeMap<String, f32>,
 }
 
 pub fn normalize_host_header(raw: &str) -> String {
@@ -194,11 +198,35 @@ fn validate_edge_hostname(field: &str, raw_host: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn validate_edge_taint(field: &str, taint: &str) -> Result<(), String> {
+    if taint.trim().is_empty() {
+        return Err(format!("{field} must not contain empty or whitespace-only taint names"));
+    }
+    if taint != taint.trim() {
+        return Err(format!("{field} taint {taint:?} must not have leading or trailing whitespace"));
+    }
+    if taint.chars().any(char::is_control) {
+        return Err(format!("{field} taint {taint:?} must not contain control characters"));
+    }
+    Ok(())
+}
+
 fn validate_edge_host_policy(label: &str, policy: &EdgeHostPolicy) -> Result<(), String> {
     if policy.proxy_to_primary && (policy.force_zdr || policy.self_hosted_only) {
         return Err(format!(
             "{label} cannot combine proxy_to_primary: true with force_zdr: true or self_hosted_only: true"
         ));
+    }
+    for (index, taint) in policy.required_taints.iter().enumerate() {
+        validate_edge_taint(&format!("{label}.required_taints[{index}]"), taint)?;
+    }
+    for (taint, weight) in &policy.preferred_taints {
+        validate_edge_taint(&format!("{label}.preferred_taints"), taint)?;
+        if !weight.is_finite() {
+            return Err(format!(
+                "{label}.preferred_taints[{taint:?}] weight must be a finite number, got {weight}"
+            ));
+        }
     }
     Ok(())
 }
@@ -2567,6 +2595,7 @@ impl Default for Config {
             heap_profiling: crate::profiling::HeapProfilingConfig::default(),
             scheduling: SchedulingConfig::default(),
             edge: EdgeConfig::default(),
+            account_policies: std::collections::HashMap::new(),
         }
     }
 }
@@ -5951,6 +5980,8 @@ secret_key: "test-secret-key"
             assert!(!config.edge.run_analytics_projector);
             assert!(config.edge.hosts.is_empty());
             assert_eq!(config.edge.default_host_policy, EdgeHostPolicy::default());
+            assert!(config.edge.default_host_policy.required_taints.is_empty());
+            assert!(config.edge.default_host_policy.preferred_taints.is_empty());
             assert!(config.edge.is_local_model("any-model"));
             Ok(())
         });
@@ -6306,5 +6337,142 @@ edge:
             );
             Ok(())
         });
+    }
+
+    #[test]
+    fn test_edge_config_parses_and_validates_host_routing_taints() {
+        Jail::expect_with(|jail| {
+            jail.create_file(
+                "host_taints.yaml",
+                r#"
+secret_key: "test-secret-key"
+migrations:
+  mode: check
+edge:
+  enabled: true
+  primary_url: "https://primary.example.internal"
+  hosts:
+    api.doubleword.ai:
+      proxy_to_primary: true
+      preferred_taints:
+        "region=us": 0.5
+    api.us.doubleword.ai:
+      proxy_to_primary: false
+      force_zdr: true
+      self_hosted_only: true
+      required_taints:
+        - "region=us"
+        - "plane=us"
+    api.legacy.doubleword.ai:
+      proxy_to_primary: false
+      force_zdr: true
+"#,
+            )?;
+            let config = Config::load(&Args {
+                config: "host_taints.yaml".into(),
+                validate: false,
+            })?;
+
+            let global = config.edge.resolve_host_policy(Some("api.doubleword.ai"));
+            assert!(global.proxy_to_primary);
+            assert!(global.required_taints.is_empty());
+            assert_eq!(global.preferred_taints, BTreeMap::from([("region=us".to_string(), 0.5)]));
+
+            let us = config.edge.resolve_host_policy(Some("api.us.doubleword.ai"));
+            assert!(!us.proxy_to_primary);
+            assert!(us.force_zdr);
+            assert!(us.self_hosted_only);
+            assert_eq!(us.required_taints, vec!["region=us".to_string(), "plane=us".to_string()]);
+            assert!(us.preferred_taints.is_empty());
+
+            let legacy = config.edge.resolve_host_policy(Some("api.legacy.doubleword.ai"));
+            assert!(legacy.required_taints.is_empty());
+            assert!(legacy.preferred_taints.is_empty());
+            Ok(())
+        });
+
+        for (idx, bad_taint) in ["", "   ", " region=us", "region=us ", "region=us\n"].into_iter().enumerate() {
+            Jail::expect_with(|jail| {
+                let name = format!("bad_required_taint_{idx}.yaml");
+                jail.create_file(
+                    &name,
+                    &format!(
+                        "secret_key: \"test-secret-key\"\nmigrations:\n  mode: check\nedge:\n  enabled: true\n  hosts:\n    api.us.doubleword.ai:\n      required_taints:\n        - {}\n",
+                        serde_json::to_string(bad_taint).unwrap()
+                    ),
+                )?;
+                let err = Config::load(&Args {
+                    config: name.into(),
+                    validate: false,
+                })
+                .unwrap_err()
+                .to_string();
+                assert!(err.contains("required_taints"), "unexpected error for {bad_taint:?}: {err}");
+                Ok(())
+            });
+        }
+
+        for (idx, bad_key) in ["", "   ", " region=us", "region=us\t"].into_iter().enumerate() {
+            Jail::expect_with(|jail| {
+                let name = format!("bad_preferred_key_{idx}.yaml");
+                jail.create_file(
+                    &name,
+                    &format!(
+                        "secret_key: \"test-secret-key\"\nmigrations:\n  mode: check\nedge:\n  enabled: true\n  default_host_policy:\n    preferred_taints:\n      {}: 0.5\n",
+                        serde_json::to_string(bad_key).unwrap()
+                    ),
+                )?;
+                let err = Config::load(&Args {
+                    config: name.into(),
+                    validate: false,
+                })
+                .unwrap_err()
+                .to_string();
+                assert!(err.contains("preferred_taints"), "unexpected error for {bad_key:?}: {err}");
+                Ok(())
+            });
+        }
+
+        for bad_weight in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let edge = EdgeConfig {
+                enabled: true,
+                hosts: HashMap::from([(
+                    "api.doubleword.ai".to_string(),
+                    EdgeHostPolicy {
+                        preferred_taints: BTreeMap::from([("region=us".to_string(), bad_weight)]),
+                        ..EdgeHostPolicy::default()
+                    },
+                )]),
+                ..EdgeConfig::default()
+            };
+            let err = edge.validate().unwrap_err();
+            assert!(
+                err.contains("must be a finite number"),
+                "expected finite-weight error for {bad_weight}, got: {err}"
+            );
+        }
+
+        for (idx, yaml_val) in [".nan", ".inf", "-.inf"].into_iter().enumerate() {
+            Jail::expect_with(|jail| {
+                let name = format!("non_finite_weight_{idx}.yaml");
+                jail.create_file(
+                    &name,
+                    &format!(
+                        "secret_key: \"test-secret-key\"\nmigrations:\n  mode: check\nedge:\n  enabled: true\n  hosts:\n    api.doubleword.ai:\n      preferred_taints:\n        \"region=us\": {yaml_val}\n"
+                    ),
+                )?;
+                let err = Config::load(&Args {
+                    config: name.into(),
+                    validate: false,
+                })
+                .unwrap_err()
+                .to_string();
+                assert!(
+                    err.contains("finite") || err.contains("preferred_taints") || err.contains("invalid"),
+                    "unexpected error for YAML {yaml_val}: {err}"
+                );
+                Ok(())
+            });
+        }
     }
 }

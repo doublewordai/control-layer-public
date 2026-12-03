@@ -1,6 +1,7 @@
 
 use std::{
     borrow::Cow,
+    collections::BTreeMap,
     sync::{
         Arc, OnceLock,
         atomic::{AtomicBool, Ordering},
@@ -32,6 +33,22 @@ pub struct EdgeForceZdr;
 
 pub fn is_force_zdr(extensions: &Extensions) -> bool {
     extensions.get::<EdgeForceZdr>().is_some()
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EdgeRoutingTaints {
+    pub required_taints: Vec<String>,
+    pub preferred_taints: BTreeMap<String, f32>,
+}
+
+impl EdgeRoutingTaints {
+    pub fn is_empty(&self) -> bool {
+        self.required_taints.is_empty() && self.preferred_taints.is_empty()
+    }
+}
+
+pub fn routing_taints(extensions: &Extensions) -> Option<&EdgeRoutingTaints> {
+    extensions.get::<EdgeRoutingTaints>()
 }
 
 const PROXY_HOP_HEADER: &str = "x-dwctl-edge-proxy-hop";
@@ -318,27 +335,36 @@ pub async fn edge_middleware(State(state): State<EdgeMiddlewareState>, mut reque
     }
 }
 
-fn apply_local_host_policy(request: &mut Request<Body>, policy: &EdgeHostPolicy) {
+fn apply_local_host_policy_extensions(extensions: &mut Extensions, policy: &EdgeHostPolicy) {
     if policy.force_zdr {
-        request.extensions_mut().insert(EdgeForceZdr);
+        extensions.insert(EdgeForceZdr);
+    }
+    if policy.self_hosted_only {
+        extensions.insert(onwards::ForceSelfHostedOnly);
+    }
+    if !policy.required_taints.is_empty() || !policy.preferred_taints.is_empty() {
+        extensions.insert(EdgeRoutingTaints {
+            required_taints: policy.required_taints.clone(),
+            preferred_taints: policy.preferred_taints.clone(),
+        });
+    }
+}
+
+fn apply_local_host_policy(request: &mut Request<Body>, policy: &EdgeHostPolicy) {
+    apply_local_host_policy_extensions(request.extensions_mut(), policy);
+    if policy.force_zdr {
         request
             .headers_mut()
             .insert(HeaderName::from_static(ZDR_MARKER_HEADER), HeaderValue::from_static("1"));
     }
-    if policy.self_hosted_only {
-        request.extensions_mut().insert(onwards::ForceSelfHostedOnly);
-    }
 }
 
 fn apply_local_host_policy_parts(parts: &mut axum::http::request::Parts, policy: &EdgeHostPolicy) {
+    apply_local_host_policy_extensions(&mut parts.extensions, policy);
     if policy.force_zdr {
-        parts.extensions.insert(EdgeForceZdr);
         parts
             .headers
             .insert(HeaderName::from_static(ZDR_MARKER_HEADER), HeaderValue::from_static("1"));
-    }
-    if policy.self_hosted_only {
-        parts.extensions.insert(onwards::ForceSelfHostedOnly);
     }
 }
 
@@ -854,6 +880,12 @@ mod tests {
                 .filter_map(|(k, v)| Some((k.as_str().to_string(), serde_json::Value::String(v.to_str().ok()?.to_string()))))
                 .collect();
             let self_hosted_only = req.extensions().get::<onwards::ForceSelfHostedOnly>().is_some();
+            let routing_taints = routing_taints(req.extensions()).map(|t| {
+                serde_json::json!({
+                    "required_taints": t.required_taints,
+                    "preferred_taints": t.preferred_taints,
+                })
+            });
             let body_bytes = axum::body::to_bytes(req.into_body(), usize::MAX).await.unwrap();
             let body_json: serde_json::Value = serde_json::from_slice(&body_bytes).unwrap_or(serde_json::Value::Null);
             (
@@ -864,6 +896,7 @@ mod tests {
                     "force_zdr": force_zdr,
                     "zdr_marker": zdr_marker,
                     "self_hosted_only": self_hosted_only,
+                    "routing_taints": routing_taints,
                     "headers": headers_map,
                     "body": body_json,
                 })),
@@ -891,6 +924,7 @@ mod tests {
                 proxy_to_primary: true,
                 force_zdr: false,
                 self_hosted_only: false,
+                ..EdgeHostPolicy::default()
             },
         );
         hosts.insert(
@@ -899,6 +933,7 @@ mod tests {
                 proxy_to_primary: false,
                 force_zdr: true,
                 self_hosted_only: true,
+                ..EdgeHostPolicy::default()
             },
         );
         let edge = EdgeConfig {
@@ -1091,6 +1126,7 @@ mod tests {
                 proxy_to_primary: true,
                 force_zdr: false,
                 self_hosted_only: false,
+                ..EdgeHostPolicy::default()
             },
         );
         hosts.insert(
@@ -1099,6 +1135,7 @@ mod tests {
                 proxy_to_primary: false,
                 force_zdr: true,
                 self_hosted_only: true,
+                ..EdgeHostPolicy::default()
             },
         );
         let edge = EdgeConfig {
@@ -1188,6 +1225,7 @@ mod tests {
                 proxy_to_primary: true,
                 force_zdr: false,
                 self_hosted_only: false,
+                ..EdgeHostPolicy::default()
             },
             ..EdgeConfig::default()
         };
@@ -1218,6 +1256,7 @@ mod tests {
                 proxy_to_primary: true,
                 force_zdr: false,
                 self_hosted_only: false,
+                ..EdgeHostPolicy::default()
             },
         );
         hosts.insert(
@@ -1226,6 +1265,7 @@ mod tests {
                 proxy_to_primary: false,
                 force_zdr: true,
                 self_hosted_only: true,
+                ..EdgeHostPolicy::default()
             },
         );
         let edge = EdgeConfig {
@@ -1283,6 +1323,7 @@ mod tests {
                 proxy_to_primary: true,
                 force_zdr: false,
                 self_hosted_only: false,
+                ..EdgeHostPolicy::default()
             },
         );
         let edge = EdgeConfig {
@@ -1330,6 +1371,221 @@ mod tests {
         let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(body["origin"], "primary");
         assert_eq!(body["body_len"], 32);
+
+        primary_handle.abort();
+    }
+
+    #[tokio::test]
+    async fn edge_middleware_propagates_host_routing_taints_across_all_inference_endpoints() {
+        use axum_test::TestServer;
+        use std::collections::HashMap;
+
+        let (primary_url, _hits, primary_handle) = start_mock_primary().await;
+        let mut hosts = HashMap::new();
+        hosts.insert(
+            "api.doubleword.ai".to_string(),
+            EdgeHostPolicy {
+                proxy_to_primary: true,
+                preferred_taints: BTreeMap::from([("region=us".to_string(), 0.5)]),
+                ..EdgeHostPolicy::default()
+            },
+        );
+        hosts.insert(
+            "api.us.doubleword.ai".to_string(),
+            EdgeHostPolicy {
+                proxy_to_primary: false,
+                force_zdr: true,
+                self_hosted_only: true,
+                required_taints: vec!["region=us".to_string(), "plane=us".to_string()],
+                ..EdgeHostPolicy::default()
+            },
+        );
+        hosts.insert(
+            "api.plain.doubleword.ai".to_string(),
+            EdgeHostPolicy {
+                proxy_to_primary: false,
+                ..EdgeHostPolicy::default()
+            },
+        );
+        let edge = EdgeConfig {
+            enabled: true,
+            primary_url: Some(primary_url),
+            local_models: vec![],
+            hosts,
+            ..EdgeConfig::default()
+        };
+        let server = TestServer::new(build_edge_test_router(edge)).unwrap();
+
+        let inference_requests = [
+            (
+                "/ai/v1/chat/completions",
+                serde_json::json!({"model": "m", "messages": [{"role": "user", "content": "hi"}]}),
+            ),
+            ("/ai/v1/completions", serde_json::json!({"model": "m", "prompt": "hi"})),
+            ("/ai/v1/responses", serde_json::json!({"model": "m", "input": "hi"})),
+            (
+                "/ai/v1/messages",
+                serde_json::json!({"model": "m", "max_tokens": 16, "messages": [{"role": "user", "content": "hi"}]}),
+            ),
+            ("/ai/v1/embeddings", serde_json::json!({"model": "m", "input": "hi"})),
+        ];
+
+        for (path, payload) in &inference_requests {
+            let resp = server
+                .post(path)
+                .add_header("host", "api.doubleword.ai")
+                .add_header("authorization", "Bearer sk-user")
+                .json(payload)
+                .await;
+            resp.assert_status_ok();
+            let v: serde_json::Value = resp.json();
+            assert_eq!(v["origin"], "local", "path={path}");
+            assert_eq!(
+                v["routing_taints"],
+                serde_json::json!({"required_taints": [], "preferred_taints": {"region=us": 0.5}}),
+                "path={path}"
+            );
+
+            let resp = server
+                .post(path)
+                .add_header("host", "api.us.doubleword.ai")
+                .add_header("x-api-key", "sk-user")
+                .json(payload)
+                .await;
+            resp.assert_status_ok();
+            let v: serde_json::Value = resp.json();
+            assert_eq!(v["origin"], "local", "path={path}");
+            assert_eq!(
+                v["routing_taints"],
+                serde_json::json!({"required_taints": ["region=us", "plane=us"], "preferred_taints": {}}),
+                "path={path}"
+            );
+
+            let resp = server
+                .post(path)
+                .add_header("host", "api.plain.doubleword.ai")
+                .add_header("authorization", "Bearer sk-user")
+                .json(payload)
+                .await;
+            resp.assert_status_ok();
+            let v: serde_json::Value = resp.json();
+            assert_eq!(v["origin"], "local", "path={path}");
+            assert!(v["routing_taints"].is_null(), "path={path}");
+        }
+
+        let resp = server
+            .get("/ai/v1/models")
+            .add_header("host", "api.us.doubleword.ai")
+            .add_header("authorization", "Bearer sk-user")
+            .await;
+        resp.assert_status_ok();
+        let v: serde_json::Value = resp.json();
+        assert_eq!(v["origin"], "local");
+        assert_eq!(
+            v["routing_taints"],
+            serde_json::json!({"required_taints": ["region=us", "plane=us"], "preferred_taints": {}})
+        );
+
+        primary_handle.abort();
+    }
+
+    #[tokio::test]
+    async fn edge_middleware_empty_local_models_serves_all_realtime_locally_while_proxying_non_pop_and_async() {
+        use axum_test::TestServer;
+        use std::collections::HashMap;
+
+        let (primary_url, _hits, primary_handle) = start_mock_primary().await;
+        let mut hosts = HashMap::new();
+        hosts.insert(
+            "api.doubleword.ai".to_string(),
+            EdgeHostPolicy {
+                proxy_to_primary: true,
+                preferred_taints: BTreeMap::from([("region=us".to_string(), 0.5)]),
+                ..EdgeHostPolicy::default()
+            },
+        );
+        let edge = EdgeConfig {
+            enabled: true,
+            primary_url: Some(primary_url),
+            primary_host: Some("primary.doubleword.internal".to_string()),
+            local_models: vec![],
+            hosts,
+            ..EdgeConfig::default()
+        };
+        let server = TestServer::new(build_edge_test_router(edge)).unwrap();
+
+        for model in ["qwen-3-30b", "deepseek-v3", "arbitrary/unlisted-model"] {
+            let resp = server
+                .post("/ai/v1/chat/completions")
+                .add_header("host", "api.doubleword.ai")
+                .add_header("authorization", "Bearer sk-user")
+                .json(&serde_json::json!({"model": model, "messages": [{"role": "user", "content": "hi"}]}))
+                .await;
+            resp.assert_status_ok();
+            let v: serde_json::Value = resp.json();
+            assert_eq!(v["origin"], "local", "model={model}");
+            assert_eq!(
+                v["routing_taints"],
+                serde_json::json!({"required_taints": [], "preferred_taints": {"region=us": 0.5}}),
+                "model={model}"
+            );
+        }
+
+        for (method, path) in [
+            ("POST", "/ai/v1/batches"),
+            ("GET", "/ai/v1/batches/batch_123"),
+            ("POST", "/ai/v1/files"),
+            ("GET", "/ai/v1/files/file_123"),
+            ("GET", "/ai/v1/responses/resp_123"),
+            ("GET", "/admin/api/v1/users"),
+        ] {
+            let req = if method == "POST" { server.post(path) } else { server.get(path) };
+            let resp = req
+                .add_header("host", "api.doubleword.ai")
+                .add_header("authorization", "Bearer sk-user")
+                .await;
+            resp.assert_status_ok();
+            let v: serde_json::Value = resp.json();
+            assert_eq!(v["origin"], "primary", "{method} {path}");
+            assert_eq!(v["host"], "primary.doubleword.internal");
+        }
+
+        let resp = server
+            .post("/ai/v1/chat/completions")
+            .add_header("host", "api.doubleword.ai")
+            .add_header("cookie", "dwctl_session=abc")
+            .json(&serde_json::json!({"model": "any-model", "messages": []}))
+            .await;
+        resp.assert_status_ok();
+        assert_eq!(resp.json::<serde_json::Value>()["origin"], "primary");
+
+        for (path, payload) in [
+            (
+                "/ai/v1/chat/completions",
+                serde_json::json!({"model": "any-model", "service_tier": "flex", "messages": []}),
+            ),
+            (
+                "/ai/v1/responses",
+                serde_json::json!({"model": "any-model", "service_tier": "background", "background": true, "input": "hi"}),
+            ),
+            (
+                "/ai/v1/responses",
+                serde_json::json!({"model": "any-model", "background": true, "input": "hi"}),
+            ),
+            (
+                "/ai/v1/responses",
+                serde_json::json!({"model": "any-model", "previous_response_id": "resp_1", "input": "hi"}),
+            ),
+        ] {
+            let resp = server
+                .post(path)
+                .add_header("host", "api.doubleword.ai")
+                .add_header("authorization", "Bearer sk-user")
+                .json(&payload)
+                .await;
+            resp.assert_status_ok();
+            assert_eq!(resp.json::<serde_json::Value>()["origin"], "primary", "{path} {payload}");
+        }
 
         primary_handle.abort();
     }

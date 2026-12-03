@@ -1096,7 +1096,7 @@ pub async fn upload_file<P: PoolProvider>(
         let mut conn = state.db.write().acquire().await.map_err(|e| Error::Internal {
             operation: format!("get db connection for modality check: {}", e),
         })?;
-        crate::api::handlers::modalities::ensure_batch_enabled(&mut conn, target_user_id)
+        crate::api::handlers::modalities::ensure_batch_enabled(&mut conn, state.key_policy_cache.account_policies(), target_user_id)
             .await
             .map_err(|error| match error {
                 Error::ModalityDisabled { .. } => refuse_upload("batch_disabled", error),

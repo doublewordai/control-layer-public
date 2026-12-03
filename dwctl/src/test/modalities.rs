@@ -271,6 +271,15 @@ async fn realtime_endpoints_refuse_org_keys_with_realtime_disabled(pool: PgPool)
             "/ai/v1/chat/completions",
             json!({ "model": "gpt-4", "service_tier": "flex", "messages": [{ "role": "user", "content": "hi" }] }),
         ),
+        (
+            "/ai/v1/responses",
+            json!({ "model": "gpt-4", "service_tier": "flex", "input": "hi" }),
+        ),
+        ("/ai/v1/responses", json!({ "model": "gpt-4", "background": true, "input": "hi" })),
+        (
+            "/ai/v1/embeddings",
+            json!({ "model": "embed", "service_tier": "flex", "input": "hi" }),
+        ),
         ("/ai/v1/responses", json!({ "model": "gpt-4", "input": "hi" })),
         ("/ai/v1/embeddings", json!({ "model": "embed", "input": "hi" })),
     ] {
@@ -296,4 +305,156 @@ async fn realtime_endpoints_refuse_org_keys_with_realtime_disabled(pool: PgPool)
     bg.sync_key_policy(&pool).await.unwrap();
     let resp = send(&org_key, "/ai/v1/chat/completions", chat).await;
     assert!(!resp.text().contains("modality_disabled"), "{}", resp.text());
+}
+
+#[dwctl_test_macros::test]
+#[test_log::test]
+async fn flex_switch_refuses_flex_requests_only(pool: PgPool) {
+    let (server, bg) = create_test_app(pool.clone(), false).await;
+    let user = create_test_user(&pool, Role::StandardUser).await;
+    let org = create_test_org(&pool, user.id).await;
+    let org_key = create_org_api_key(&pool, org.id, user.id).await;
+
+    set_disabled(&pool, org.id, &[Modality::Flex]).await;
+    bg.sync_key_policy(&pool).await.unwrap();
+
+    let send = |body: serde_json::Value, path: &'static str| {
+        server
+            .post(path)
+            .add_header("Authorization", &format!("Bearer {org_key}"))
+            .add_header("Content-Type", "application/json")
+            .json(&body)
+    };
+
+    for (path, body) in [
+        (
+            "/ai/v1/chat/completions",
+            json!({ "model": "gpt-4", "service_tier": "flex", "messages": [{ "role": "user", "content": "hi" }] }),
+        ),
+        (
+            "/ai/v1/responses",
+            json!({ "model": "gpt-4", "service_tier": "flex", "input": "hi" }),
+        ),
+        (
+            "/ai/v1/embeddings",
+            json!({ "model": "embed", "service_tier": "flex", "input": "hi" }),
+        ),
+    ] {
+        let resp = send(body, path).await;
+        assert_modality_disabled(&resp, "Flex processing is disabled for this organization");
+    }
+
+    let resp = send(
+        json!({ "model": "gpt-4", "messages": [{ "role": "user", "content": "hi" }] }),
+        "/ai/v1/chat/completions",
+    )
+    .await;
+    assert!(!resp.text().contains("modality_disabled"), "{}", resp.text());
+}
+
+#[dwctl_test_macros::test]
+#[test_log::test]
+async fn operator_locks_hold_whatever_the_owner_does(pool: PgPool) {
+    let owner = create_test_user_with_roles(&pool, vec![Role::StandardUser, Role::BatchAPIUser]).await;
+    let org = create_test_org(&pool, owner.id).await;
+    let org_key = create_org_api_key(&pool, org.id, owner.id).await;
+
+    let mut config = crate::test::utils::create_test_config();
+    config.account_policies.insert(
+        org.id,
+        crate::account_policies::AccountPolicy {
+            zero_data_retention: true,
+            disabled_modalities: vec![Modality::Batch],
+        },
+    );
+    let (server, bg) = crate::test::utils::create_test_app_with_config(pool.clone(), config, false).await;
+    bg.sync_key_policy(&pool).await.unwrap();
+    let h = add_auth_headers(&owner);
+    let org_path = format!("/admin/api/v1/organizations/{}", org.id);
+
+    let resp = server
+        .get(&org_path)
+        .add_header(&h[0].0, &h[0].1)
+        .add_header(&h[1].0, &h[1].1)
+        .await;
+    resp.assert_status(axum::http::StatusCode::OK);
+    let body = resp.json::<serde_json::Value>();
+    assert_eq!(body["zero_data_retention"], true, "{body}");
+    assert_eq!(body["disabled_modalities"], json!(["batch"]), "{body}");
+    assert_eq!(
+        body["operator_locks"],
+        json!({ "zero_data_retention": true, "disabled_modalities": ["batch"] }),
+        "{body}"
+    );
+
+    for patch in [
+        json!({ "zero_data_retention": false }),
+        json!({ "disabled_modalities": [] }),
+        json!({ "disabled_modalities": ["flex"], "display_name": "renamed" }),
+    ] {
+        let resp = server
+            .patch(&org_path)
+            .add_header(&h[0].0, &h[0].1)
+            .add_header(&h[1].0, &h[1].1)
+            .json(&patch)
+            .await;
+        resp.assert_status(axum::http::StatusCode::FORBIDDEN);
+        assert!(resp.text().contains("platform operator"), "{patch}: {}", resp.text());
+    }
+    let resp = server
+        .get(&org_path)
+        .add_header(&h[0].0, &h[0].1)
+        .add_header(&h[1].0, &h[1].1)
+        .await;
+    assert_ne!(resp.json::<serde_json::Value>()["display_name"], "renamed");
+
+    let resp = server
+        .patch(&org_path)
+        .add_header(&h[0].0, &h[0].1)
+        .add_header(&h[1].0, &h[1].1)
+        .json(&json!({ "disabled_modalities": ["batch", "flex"] }))
+        .await;
+    resp.assert_status(axum::http::StatusCode::OK);
+    assert_eq!(resp.json::<serde_json::Value>()["disabled_modalities"], json!(["batch", "flex"]));
+
+    let resp = server
+        .get("/admin/api/v1/users/current/organizations")
+        .add_header(&h[0].0, &h[0].1)
+        .add_header(&h[1].0, &h[1].1)
+        .await;
+    resp.assert_status(axum::http::StatusCode::OK);
+    let body = resp.json::<serde_json::Value>();
+    let summary = body
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["id"] == json!(org.id))
+        .unwrap_or_else(|| panic!("org missing from {body}"));
+    assert_eq!(summary["zero_data_retention"], true, "{summary}");
+
+    let resp = server
+        .get("/admin/api/v1/users/current?include=organizations")
+        .add_header(&h[0].0, &h[0].1)
+        .add_header(&h[1].0, &h[1].1)
+        .await;
+    resp.assert_status(axum::http::StatusCode::OK);
+    let body = resp.json::<serde_json::Value>();
+    let summary = body["organizations"]
+        .as_array()
+        .unwrap_or_else(|| panic!("no organizations in {body}"))
+        .iter()
+        .find(|o| o["id"] == json!(org.id))
+        .unwrap_or_else(|| panic!("org missing from {body}"));
+    assert_eq!(summary["zero_data_retention"], true, "{summary}");
+
+    let resp = server
+        .post("/ai/v1/files")
+        .add_header(&h[0].0, &h[0].1)
+        .add_header(&h[1].0, &h[1].1)
+        .add_header("cookie", &format!("dw_active_org={}", org.id))
+        .multipart(jsonl_upload())
+        .await;
+    assert_modality_disabled(&resp, "disabled for this account by the platform operator");
+
+    assert!(bg.key_policy_cache.is_zdr(&crate::crypto::hash_api_key(&org_key)));
 }

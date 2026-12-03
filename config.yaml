@@ -1311,12 +1311,31 @@ image_normalizer:
 #     proxy_to_primary: false
 #     force_zdr: false
 #     self_hosted_only: false
+#     required_taints: []
+#     preferred_taints: {}
 #   hosts:
 #     api.example.com:
 #       proxy_to_primary: true
 #       force_zdr: false
 #       self_hosted_only: false
+#       preferred_taints:
+#         "region=us": 0.5
 #     api.regional.example.com:
 #       proxy_to_primary: false
 #       force_zdr: true
 #       self_hosted_only: true
+#       required_taints:
+#         - "region=us"
+#         - "plane=us"
+
+# Operator-held account restrictions. Keyed by account id (an organization or a
+# user). Each entry adds to what the account sets for itself and cannot be
+# undone through the API: `zero_data_retention: true` holds the account in ZDR
+# mode, and `disabled_modalities` (any of `realtime`, `flex`, `batch`) refuses
+# those surfaces for every key the account owns. The API reports the entry as
+# `operator_locks` and refuses an update that would turn any of it off.
+# Reloads with the config; an id that matches no account does nothing.
+# account_policies:
+#   9f0c2d4e-0000-4000-8000-000000000001:
+#     zero_data_retention: true
+#     disabled_modalities: [batch]

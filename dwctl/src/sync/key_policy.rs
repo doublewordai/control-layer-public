@@ -7,6 +7,7 @@ use sqlx::{PgPool, postgres::PgListener};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info};
 
+use crate::account_policies::AccountPolicies;
 use crate::config::ONWARDS_CONFIG_CHANGED_CHANNEL;
 #[cfg(test)]
 use crate::crypto::hash_api_key;
@@ -64,6 +65,7 @@ pub struct KeyPolicyCache {
     inner: Arc<ArcSwap<HashMap<KeyHash, KeyPolicy>>>,
     presets: TolerationPresets,
     prices: Arc<ArcSwapOption<PriceBook>>,
+    account_policies: AccountPolicies,
 }
 
 impl KeyPolicyCache {
@@ -72,6 +74,7 @@ impl KeyPolicyCache {
             inner: Arc::new(ArcSwap::from_pointee(HashMap::new())),
             presets: TolerationPresets::default(),
             prices: Arc::new(ArcSwapOption::empty()),
+            account_policies: AccountPolicies::default(),
         }
     }
 
@@ -80,15 +83,35 @@ impl KeyPolicyCache {
             inner: Arc::new(ArcSwap::from_pointee(HashMap::new())),
             presets,
             prices: Arc::new(ArcSwapOption::empty()),
+            account_policies: AccountPolicies::default(),
         }
     }
 
     pub fn policy(&self, key: &KeyHash) -> KeyPolicy {
-        self.inner.load().get(key).cloned().unwrap_or_default()
+        self.policy_if_known(key).unwrap_or_default()
     }
 
     pub fn policy_if_known(&self, key: &KeyHash) -> Option<KeyPolicy> {
-        self.inner.load().get(key).cloned()
+        self.inner.load().get(key).cloned().map(|policy| self.with_account_locks(policy))
+    }
+
+    fn with_account_locks(&self, mut policy: KeyPolicy) -> KeyPolicy {
+        if let Some(billing) = &policy.billing {
+            let locks = self.account_policies.get(billing.account);
+            policy.zdr |= locks.zero_data_retention;
+            policy.disabled_modalities = policy.disabled_modalities.union(locks.disabled_modalities);
+        }
+        policy
+    }
+
+    pub fn operator_disabled_modalities(&self, key: &KeyHash) -> ModalitySet {
+        self.account_id(key)
+            .map(|account| self.account_policies.get(account).disabled_modalities)
+            .unwrap_or_default()
+    }
+
+    pub fn account_policies(&self) -> &AccountPolicies {
+        &self.account_policies
     }
 
     pub fn is_zdr(&self, key: &KeyHash) -> bool {
@@ -122,6 +145,10 @@ impl KeyPolicyCache {
 
     pub fn replace_presets(&self, presets: TolerationPresets) {
         self.presets.store(presets);
+    }
+
+    pub fn replace_account_policies(&self, config: &HashMap<crate::types::UserId, crate::account_policies::AccountPolicy>) {
+        self.account_policies.load(config);
     }
 
     pub fn account_id(&self, key: &KeyHash) -> Option<crate::types::UserId> {
@@ -422,6 +449,52 @@ mod tests {
         assert!(cache.disabled_modalities(&hash_api_key("sk-no-batch")).contains(Modality::Batch));
         assert!(!cache.disabled_modalities(&hash_api_key("sk-no-batch")).contains(Modality::Realtime));
         assert!(cache.disabled_modalities(&hash_api_key("sk-missing")).is_empty());
+    }
+
+    #[test]
+    fn operator_policies_add_to_the_stored_policy_and_reload() {
+        use crate::account_policies::AccountPolicy;
+        use crate::modalities::Modality;
+        let locked = uuid::Uuid::from_u128(1);
+        let other = uuid::Uuid::from_u128(2);
+        let billed = |account| KeyPolicy {
+            disabled_modalities: [Modality::Realtime].into_iter().collect(),
+            billing: Some(KeyBilling {
+                account,
+                purpose: ApiKeyPurpose::Realtime,
+            }),
+            ..Default::default()
+        };
+        let cache = KeyPolicyCache::from_policies([("sk-locked".to_string(), billed(locked)), ("sk-other".to_string(), billed(other))]);
+        let (locked_key, other_key) = (hash_api_key("sk-locked"), hash_api_key("sk-other"));
+        assert!(!cache.is_zdr(&locked_key));
+
+        let mut config = HashMap::from([(
+            locked,
+            AccountPolicy {
+                zero_data_retention: true,
+                disabled_modalities: vec![Modality::Batch, Modality::Flex],
+            },
+        )]);
+        cache.replace_account_policies(&config);
+
+        assert!(cache.is_zdr(&locked_key));
+        assert_eq!(
+            cache.disabled_modalities(&locked_key).to_vec(),
+            vec![Modality::Realtime, Modality::Batch, Modality::Flex]
+        );
+        assert_eq!(
+            cache.operator_disabled_modalities(&locked_key).to_vec(),
+            vec![Modality::Batch, Modality::Flex]
+        );
+        assert!(!cache.is_zdr(&other_key));
+        assert_eq!(cache.disabled_modalities(&other_key).to_vec(), vec![Modality::Realtime]);
+        assert!(cache.operator_disabled_modalities(&hash_api_key("sk-missing")).is_empty());
+
+        config.clear();
+        cache.replace_account_policies(&config);
+        assert!(!cache.is_zdr(&locked_key));
+        assert_eq!(cache.disabled_modalities(&locked_key).to_vec(), vec![Modality::Realtime]);
     }
 
     #[test]

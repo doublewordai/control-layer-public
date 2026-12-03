@@ -154,6 +154,7 @@ pub async fn watch_config_file(
                     Ok(Ok(config)) => {
                         shared_config.store(config.clone());
                         key_policy_cache.replace_presets(crate::scheduling::TolerationPresets::new(&config.scheduling));
+                        key_policy_cache.replace_account_policies(&config.account_policies);
                         info!(path = %config_path.display(), "Reloaded config from disk");
                     }
                     Ok(Err(error)) => {
