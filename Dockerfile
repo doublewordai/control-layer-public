@@ -56,7 +56,7 @@ ENV SQLX_OFFLINE=true
 RUN cargo build --release -p dwctl
 
 # Runtime stage
-FROM ubuntu:24.04 AS runtime
+FROM ubuntu:26.04 AS runtime
 
 # Install runtime dependencies.
 #
@@ -69,9 +69,9 @@ FROM ubuntu:24.04 AS runtime
 RUN apt-get update && apt-get install -y \
     ca-certificates \
     curl \
-    libxml2 \
+    libxml2-16 \
     tzdata \
-    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' ca-certificates)" ge 20260816ubuntu0.24.04.1 \
+    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' ca-certificates)" ge 20260816ubuntu0.26.04.1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Set working directory

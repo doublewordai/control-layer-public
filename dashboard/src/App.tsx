@@ -16,7 +16,6 @@ import {
 import { SettingsProvider, useSettings, OrganizationProvider } from "./contexts";
 import { AuthProvider, useAuth } from "./contexts/auth";
 import { useAuthorization, lazyWithRetry } from "./utils";
-import { useRegistrationInfo } from "./api/control-layer/hooks";
 import { captureException } from "./lib/telemetry";
 import { TelemetryIdentity } from "./lib/TelemetryIdentity";
 
@@ -266,10 +265,8 @@ function RootRedirect() {
   );
 }
 
-
 function AppRoutes() {
   const { isFeatureEnabled, isMswReady, setMswReady } = useSettings();
-  const { data: registrationInfo } = useRegistrationInfo();
 
   useEffect(() => {
     async function enableMocking() {
@@ -324,17 +321,14 @@ function AppRoutes() {
             </AuthGuard>
           }
         />
-        { }
-        {registrationInfo?.enabled && (
-          <Route
-            path="/register"
-            element={
-              <AuthGuard requireAuth={false}>
-                <RegisterForm />
-              </AuthGuard>
-            }
-          />
-        )}
+        <Route
+          path="/register"
+          element={
+            <AuthGuard requireAuth={false}>
+              <RegisterForm />
+            </AuthGuard>
+          }
+        />
 
         { }
         <Route

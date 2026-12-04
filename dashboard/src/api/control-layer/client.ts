@@ -1058,11 +1058,12 @@ const requestsApi = {
 };
 
 const authApi = {
-  async getRegistrationInfo(): Promise<RegistrationInfo> {
+  async getRegistrationInfo(): Promise<RegistrationInfo | null> {
     const response = await fetch("/authentication/register", {
       method: "GET",
       credentials: "include",
     });
+    if (response.status === 404) return null;
     if (!response.ok) {
       throw new Error(`Failed to get registration info: ${response.status}`);
     }

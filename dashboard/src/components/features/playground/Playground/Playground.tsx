@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Play, ArrowLeft, GitCompare, X as XIcon } from "lucide-react";
 import { toast } from "sonner";
-import OpenAI from "openai";
+import { createPlaygroundClient } from "./client";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import {
   type DeltaWithReasoning,
@@ -170,16 +170,7 @@ const Playground: React.FC = () => {
     "Horses and cows are both animals",
   ]);
   const [rerankResult, setRerankResult] = useState<RerankResponse | null>(null);
-  const baseURL = `${window.location.origin}/admin/api/v1/ai/v1`;
-
-  const openai = new OpenAI({
-    baseURL,
-    apiKey: "",
-    dangerouslyAllowBrowser: true,
-    defaultHeaders: {
-      Authorization: null as any,
-    },
-  });
+  const [openai] = useState(createPlaygroundClient);
 
   const calculateCosineSimilarity = (
     vecA: number[],

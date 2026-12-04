@@ -3893,8 +3893,10 @@ impl Application {
             0 => usize::MAX,
             n => usize::try_from(n).unwrap_or(usize::MAX),
         };
-        let limits_redis =
-            crate::realtime_inflight::RealtimeInflightLimiter::shared_redis(config.limits.realtime_inflight.redis_url.as_deref())?;
+        let limits_redis = crate::realtime_inflight::RealtimeInflightLimiter::shared_redis(
+            config.limits.realtime_inflight.redis_url.as_deref(),
+            config.limits.realtime_inflight.redis_password.as_deref(),
+        )?;
         let mut onwards_app_state = onwards::AppState::new(bg_services.onwards_targets.clone())
             .with_response_transform(onwards::create_openai_sanitizer())
             .with_upstream_rate_limit_message(config.onwards.upstream_rate_limit_message.clone())

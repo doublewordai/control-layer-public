@@ -266,8 +266,8 @@ pub struct SharedRedis {
 }
 
 impl SharedRedis {
-    fn connect(url: &str) -> anyhow::Result<Arc<Self>> {
-        let client = redis::Client::open(url)?;
+    fn connect(url: &str, password: Option<&str>) -> anyhow::Result<Arc<Self>> {
+        let client = redis::Client::open(connection_info(url, password)?)?;
         let runtime = RuntimeBuilder::new_current_thread().enable_all().build()?;
         let (commands, rx) = mpsc::unbounded_channel();
         let state = Arc::new(RedisState {
@@ -334,17 +334,25 @@ impl fmt::Debug for RealtimeInflightLimiter {
     }
 }
 
+fn connection_info(url: &str, password: Option<&str>) -> redis::RedisResult<redis::ConnectionInfo> {
+    let mut info = redis::IntoConnectionInfo::into_connection_info(url)?;
+    if let Some(password) = password {
+        info.redis.password = Some(password.to_string());
+    }
+    Ok(info)
+}
+
 impl RealtimeInflightLimiter {
     pub fn from_config(config: &RealtimeInflightLimitsConfig) -> anyhow::Result<Self> {
         Ok(Self::from_parts(
             "realtime",
             config.enforce,
-            Self::shared_redis(config.redis_url.as_deref())?,
+            Self::shared_redis(config.redis_url.as_deref(), config.redis_password.as_deref())?,
         ))
     }
 
-    pub(crate) fn shared_redis(redis_url: Option<&str>) -> anyhow::Result<Option<Arc<SharedRedis>>> {
-        redis_url.map(SharedRedis::connect).transpose()
+    pub(crate) fn shared_redis(redis_url: Option<&str>, redis_password: Option<&str>) -> anyhow::Result<Option<Arc<SharedRedis>>> {
+        redis_url.map(|url| SharedRedis::connect(url, redis_password)).transpose()
     }
 
     pub fn from_parts(scope: &'static str, enforce: bool, redis: Option<Arc<SharedRedis>>) -> Self {
@@ -692,6 +700,27 @@ async fn remove(connection: &mut ConnectionManager, key: &str, member: &str) -> 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn redis_password_applies_over_the_url() {
+        let info = super::connection_info("rediss://:from-url@cache.example:6379", Some("from-file")).unwrap();
+        assert_eq!(info.redis.password.as_deref(), Some("from-file"));
+        assert_eq!(info.addr.to_string(), "cache.example:6379");
+        assert!(matches!(info.addr, redis::ConnectionAddr::TcpTls { .. }));
+
+        let info = super::connection_info("rediss://cache.example:6379", Some("from-file")).unwrap();
+        assert_eq!(info.redis.password.as_deref(), Some("from-file"));
+    }
+
+    #[test]
+    fn redis_url_password_is_kept_without_an_override() {
+        let info = super::connection_info("redis://:from-url@cache.example:6379/2", None).unwrap();
+        assert_eq!(info.redis.password.as_deref(), Some("from-url"));
+        assert_eq!(info.redis.db, 2);
+
+        let info = super::connection_info("redis://cache.example:6379", None).unwrap();
+        assert_eq!(info.redis.password, None);
+    }
+
     use std::collections::HashSet;
     use std::sync::atomic::AtomicUsize;
     use std::sync::{Barrier, Mutex};
@@ -718,7 +747,12 @@ mod tests {
     }
 
     fn limiter(redis_url: Option<String>) -> RealtimeInflightLimiter {
-        RealtimeInflightLimiter::from_config(&RealtimeInflightLimitsConfig { enforce: true, redis_url }).unwrap()
+        RealtimeInflightLimiter::from_config(&RealtimeInflightLimitsConfig {
+            enforce: true,
+            redis_url,
+            redis_password: None,
+        })
+        .unwrap()
     }
 
     async fn connected(limiter: RealtimeInflightLimiter) -> RealtimeInflightLimiter {
@@ -1025,7 +1059,7 @@ mod tests {
         let batch_pod = connected(RealtimeInflightLimiter::from_parts(
             "batch",
             true,
-            RealtimeInflightLimiter::shared_redis(Some(&url)).unwrap(),
+            RealtimeInflightLimiter::shared_redis(Some(&url), None).unwrap(),
         ))
         .await;
 
@@ -1270,7 +1304,7 @@ mod tests {
         let batch = connected(RealtimeInflightLimiter::from_parts(
             "batch",
             true,
-            RealtimeInflightLimiter::shared_redis(Some(&url)).unwrap(),
+            RealtimeInflightLimiter::shared_redis(Some(&url), None).unwrap(),
         ))
         .await;
 

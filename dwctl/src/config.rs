@@ -1167,6 +1167,8 @@ impl Default for CheckoutLimitsConfig {
 pub struct RealtimeInflightLimitsConfig {
     pub enforce: bool,
     pub redis_url: Option<String>,
+    #[serde(skip_serializing)]
+    pub redis_password: Option<DbSecret>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -3996,6 +3998,59 @@ openrouter:
             let reloaded = Config::reload_from_path("test.yaml", &reloaded.secrets_report)?;
             assert_eq!(reloaded.otel_exporter_otlp_headers.as_deref(), Some("from-file"));
             assert_eq!(reloaded.secrets_report.sources, running.secrets_report.sources);
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn secret_key_from_secrets_file() {
+        Jail::expect_with(|jail| {
+            jail.create_file("test.yaml", "secret_key: from-config\n")?;
+            jail.create_file("secrets.yaml", "secret_key: \"from-file-0123456789abcdef0123456789\"\n")?;
+            jail.set_env("DWCTL_SECRET_KEY", "from-env");
+            jail.set_env("DWCTL_SECRETS_FILE", "secrets.yaml");
+            let config = Config::load(&Args {
+                config: "test.yaml".into(),
+                validate: false,
+            })?;
+            assert_eq!(config.secret_key.as_deref(), Some("from-file-0123456789abcdef0123456789"));
+            assert!(
+                config
+                    .secrets_report
+                    .sources
+                    .contains(&("secret_key".to_string(), crate::secrets_file::Source::File))
+            );
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn redis_password_from_secrets_file() {
+        Jail::expect_with(|jail| {
+            jail.create_file(
+                "test.yaml",
+                "secret_key: hello\nlimits:\n  realtime_inflight:\n    enforce: true\n    redis_url: rediss://cache.example:6379\n",
+            )?;
+            jail.create_file(
+                "secrets.yaml",
+                "limits:\n  realtime_inflight:\n    redis_password: \"redis-pass\"\n",
+            )?;
+            jail.set_env("DWCTL_SECRETS_FILE", "secrets.yaml");
+            let config = Config::load(&Args {
+                config: "test.yaml".into(),
+                validate: false,
+            })?;
+
+            let limits = &config.limits.realtime_inflight;
+            assert_eq!(limits.redis_url.as_deref(), Some("rediss://cache.example:6379"));
+            assert_eq!(limits.redis_password.as_deref(), Some("redis-pass"));
+            assert!(config.secrets_report.sources.contains(&(
+                "limits.realtime_inflight.redis_password".to_string(),
+                crate::secrets_file::Source::File
+            )));
+            let dump = serde_json::to_string(&config).unwrap();
+            assert!(!dump.contains("redis-pass"), "password serialized: {dump}");
+            assert!(!format!("{limits:?}").contains("redis-pass"), "password in Debug output");
             Ok(())
         });
     }

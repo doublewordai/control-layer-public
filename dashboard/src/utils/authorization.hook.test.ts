@@ -15,6 +15,7 @@ vi.mock("../api/control-layer/hooks", () => ({
 describe("useAuthorization legacy admin capabilities", () => {
   it.each([
     { roles: ["StandardUser"], is_admin: true, allowed: true },
+    { roles: ["StandardUser", "RequestViewer"], is_admin: false, allowed: false },
     { roles: ["PlatformManager"], is_admin: false, allowed: true },
     { roles: ["StandardUser"], is_admin: false, allowed: false },
   ] as const)("honours roles $roles and legacy flag $is_admin", ({ roles, is_admin, allowed }) => {
@@ -22,6 +23,7 @@ describe("useAuthorization legacy admin capabilities", () => {
     const { result } = renderHook(() => useAuthorization());
     expect(result.current.hasPermission("users-groups")).toBe(allowed);
     expect(result.current.canAccessRoute("/users-groups")).toBe(allowed);
+    expect(result.current.canAccessRoute("/endpoints")).toBe(allowed);
     expect(result.current.canAccessRoute("/batches")).toBe(false);
     expect(result.current.userRoles).toEqual(is_admin ? [...roles, "PlatformManager"] : roles);
     expect(fixture.user.roles).toEqual(roles);

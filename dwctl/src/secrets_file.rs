@@ -25,6 +25,8 @@ pub const ALLOWED: &[&str] = &[
     "image_normalizer.s3_access_key_id",
     "image_normalizer.s3_secret_access_key",
     "otel_exporter_otlp_headers",
+    "limits.realtime_inflight.redis_password",
+    "secret_key",
     "database.username",
     "database.password",
     "database.fusillade.username",

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useSearchParams, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useSearchParams, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -12,10 +12,34 @@ import {
   CardHeader,
   CardTitle,
 } from "../ui/card";
+import { useRegistrationInfo } from "../../api/control-layer/hooks";
 import { useAuth } from "../../contexts/auth";
 import { toast } from "sonner";
 
 export function RegisterForm() {
+  const { data, isPending, refetch } = useRegistrationInfo();
+  const { search } = useLocation();
+
+  if (isPending) {
+    return (
+      <p className="grid min-h-screen place-items-center" role="status">
+        Checking registration availability…
+      </p>
+    );
+  }
+  if (data === undefined) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4">
+        <p role="alert">Could not check registration availability.</p>
+        <Button onClick={() => refetch()}>Try again</Button>
+      </div>
+    );
+  }
+  if (!data?.enabled) return <Navigate to={`/login${search}`} replace />;
+  return <RegistrationFields />;
+}
+
+function RegistrationFields() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");

@@ -51,7 +51,6 @@ const ROLE_PERMISSIONS: Record<Role, PagePermission[]> = {
   ],
   RequestViewer: [
     "models",
-    "endpoints",
     "analytics",
     "cost-management",
     "profile",
