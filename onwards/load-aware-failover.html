@@ -1,0 +1,657 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Load-Aware Failover (design) - Onwards</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="Documentation for the Onwards AI Gateway">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-0392ca55.css">
+        <link rel="stylesheet" href="css/chrome-fc474251.css">
+        <link rel="stylesheet" href="css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-330314c0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-8a580ccc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Onwards</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/doublewordai/control-layer-public" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/doublewordai/control-layer-public/edit/main/onwards/docs/src/load-aware-failover.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <span class=fa-svg id="git-edit-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M421.7 220.3l-11.3 11.3-22.6 22.6-205 205c-6.6 6.6-14.8 11.5-23.8 14.1L30.8 511c-8.4 2.5-17.5 .2-23.7-6.1S-1.5 489.7 1 481.2L38.7 353.1c2.6-9 7.5-17.2 14.1-23.8l205-205 22.6-22.6 11.3-11.3 33.9 33.9 62.1 62.1 33.9 33.9zM96 353.9l-9.3 9.3c-.9 .9-1.6 2.1-2 3.4l-25.3 86 86-25.3c1.3-.4 2.5-1.1 3.4-2l9.3-9.3H112c-8.8 0-16-7.2-16-16V353.9zM453.3 19.3l39.4 39.4c25 25 25 65.5 0 90.5l-14.5 14.5-22.6 22.6-11.3 11.3-33.9-33.9-62.1-62.1L314.3 67.7l11.3-11.3 22.6-22.6 14.5-14.5c25-25 65.5-25 90.5 0z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="load-aware-failover"><a class="header" href="#load-aware-failover">Load-Aware Failover</a></h1>
+<blockquote>
+<p>Status: AIMD is enabled by default for priority pools with fallback enabled
+and at least two providers. Nonstrict, nonstreaming and exempt requests retain
+ordinary routing. Set <code>aimd.enabled: false</code> to opt a pool/model out.</p>
+</blockquote>
+<h2 id="operating-the-controller"><a class="header" href="#operating-the-controller">Operating the controller</a></h2>
+<p>Existing eligible pools immediately use these defaults without a database backfill:</p>
+<pre><code class="language-json">{
+  "enabled": true,
+  "latency_budget_ms": 10000,
+  "breach_rate_target": 0.10,
+  "recovery_breach_rate": 0.03,
+  "window_samples": 100,
+  "min_samples": 20,
+  "share_step": 0.05,
+  "share_decay": 0.8,
+  "share_floor": 0.05,
+  "dwell_ms": 30000,
+  "idle_recovery_ms": 300000,
+  "overload_statuses": [429, 503, 529]
+}
+</code></pre>
+<p>The default 10-second latency budget and dwctl’s default 20-second first-token
+failover deadline are separate thresholds. An attempt whose first frame arrives
+between them keeps streaming from the preferred provider and is recorded as a
+breach; only an attempt with no first frame by the deadline is cut off and fails
+over. Breaches lower the share once the window’s breach rate exceeds the target,
+so sustained slowness shifts later requests to the alternates without cutting
+slow attempts off. Controllers and sample minima are per process, not aggregated
+across replicas. With the defaults:</p>
+<ul>
+<li><strong>Decrease</strong> the share by 20% when more than 10% of the window’s completed
+samples breach.</li>
+<li><strong>Hold</strong> while the breach rate is above 3% and at most 10%.</li>
+<li><strong>Increase</strong> by five percentage points once the rate has stayed at or below 3%
+for the 30-second dwell, and again each dwell while it stays there.</li>
+<li><strong>Idle recovery</strong> adds a step for each five minutes the pool goes without the
+20 samples needed to judge, so a pool that sees little traffic after an
+incident climbs back instead of staying degraded until a restart.</li>
+<li>The share never drops below 0.05, so real traffic keeps measuring the
+preferred provider. There are no synthetic probes.</li>
+</ul>
+<p>Override <code>fallback.aimd</code> on a native onwards priority pool, or the top-level
+<code>aimd</code> field when creating/updating a dwctl priority composite. An override object
+replaces the prior object; omitted object members use the defaults above. For an
+enabled override, set an explicit <code>first_token_timeout_ms</code>: either <code>0</code> to disable
+that deadline, or at least the latency budget. An absent AIMD override inherits
+the controller defaults and permits an inherited deadline. If that inherited
+deadline is shorter than the budget, its censored result is <strong>unknown</strong>, not a
+budget breach. The controller never silently lengthens a configured deadline.</p>
+<p>Dwctl PATCH semantics: omitted fields are unchanged; <code>aimd: null</code> restores the
+default controller; <code>aimd: {"enabled": false}</code> disables it. A null
+<code>first_token_timeout_ms</code> restores deadline inheritance. Overrides appear under
+<code>fallback</code> in model responses; null means inherited defaults, not disabled.
+The dashboard has no AIMD editor; use the model API for overrides and opt-out.</p>
+<p>Only strict-mode <code>stream: true</code> requests without the configured timeout-exempt
+header use the share or contribute observations. Single-provider and weighted-selection pools, and pools without enabled fallback,
+are inert. Eligible preferred attempts at any position in the retry cascade,
+including the final attempt, can contribute; alternate attempts never do.
+Nonstrict/nonstreaming/exempt traffic uses ordinary selection even when the
+pool has a demoted share. Each preferred attempt ends as one of:</p>
+<ul>
+<li><strong>healthy:</strong> its first non-sentinel data frame arrived within the budget;</li>
+<li><strong>breach:</strong> that frame arrived after the budget, the first-token deadline
+expired at or after the budget, or the provider answered with a status listed
+in <code>overload_statuses</code>, either on the response line or embedded in a 2xx
+stream. A provider shedding load is the clearest overload signal there is;</li>
+<li><strong>unknown:</strong> anything else — a shorter inherited deadline, other upstream
+errors, network errors and provider request timeouts, non-SSE responses,
+empty or DONE-only streams, and cancellation.</li>
+</ul>
+<p>Unknown outcomes are excluded from the breach rate. They count as neither healthy
+nor a breach, and they never block a decision.</p>
+<p>Controller observations inspect the already parsed strict SSE stream, including
+content arriving after the lead peek’s event/time caps. They do not add buffering,
+change bytes, or move the failover deadline. The exported first-token histogram
+still has its documented lead-peek coverage; it is not the controller’s
+denominator. No token-content parsing is added: the first non-sentinel data frame
+can still be metadata. A stream that never produces data and has no armed failover
+deadline remains unknown until it ends or is cancelled. Latency is measured when
+the gateway polls the frame, so gateway scheduling or downstream backpressure
+can contribute; it is not a measurement of backend execution time alone.</p>
+<p>The window holds up to <code>window_samples</code> completed healthy/breach outcomes, and
+decisions need at least <code>min_samples</code>. Attempts still in flight never hold a
+decision back, and a full window keeps admitting samples, so the controller keeps
+deciding under sustained concurrency. A decrease clears the window and starts a
+new generation: attempts that began at the old share are ignored when they
+complete. An increase keeps the window, so a window that is still healthy supports
+the next step one dwell later. Updates are constant-time under a shared pool
+mutex, and each process controls its own share independently.</p>
+<p>Reloads keep a controller when its AIMD parameters, explicit deadline and
+preferred provider identity (URL, key, upstream model) are unchanged. When a pool
+is still configured for AIMD but drops to a single provider — for example because
+an autoscaler disabled the preferred provider — its controller is <strong>parked</strong>
+rather than discarded. It resumes with its learned share when a later reload
+restores the same preferred provider, and idle recovery credits the time it spent
+parked. Changing the settings, replacing or reordering the preferred provider, or
+opting out retires the controller, and its successor starts at 1.0. Cloned request
+pools share state; process restarts reset it.</p>
+<p>Validation bounds: budget 1–3,600,000 ms; dwell 1–86,400,000 ms; idle recovery
+0–86,400,000 ms (<code>0</code> disables it); <code>2 &lt;= min_samples &lt;= window_samples &lt;= 100000</code>;
+target in <code>[0,1)</code> and <code>0 &lt;= recovery_breach_rate &lt;= breach_rate_target</code>; decay in
+<code>(0,1)</code>; step and floor in <code>(0,1]</code>; at most 32 <code>overload_statuses</code>, each 400–599.
+Choose windows and dwell for sample volume across individual gateway replicas,
+including traffic remaining at the floor.</p>
+<h3 id="realtime-only-failover-statuses"><a class="header" href="#realtime-only-failover-statuses">Realtime-only failover statuses</a></h3>
+<p>Separately from the controller, a pool’s <code>fallback.realtime_on_status</code> lists
+upstream statuses that fail a <strong>realtime</strong> request over to the next provider, on
+top of <code>on_status</code>. Requests carrying the exempt header keep the upstream response
+and retry on their own terms. Dwctl stores this per model as
+<code>fallback_realtime_on_status</code> (the dashboard’s “Overloaded (529, realtime only)”
+switch); new composite models default to <code>[529]</code>. Whether or not a status fails
+over, a listed overload status from the preferred provider still counts as a
+controller breach.</p>
+<p>Monitor client latency, errors, preferred-first share, adjustment rate and alternate
+spend after deployment. A low share is an indicator of capacity shortfall, not proof.
+Disable with <code>aimd: {"enabled": false}</code> to restore ordinary priority selection for
+new requests after the routing configuration reloads.</p>
+<h2 id="problem"><a class="header" href="#problem">Problem</a></h2>
+<p><code>first_token_timeout_ms</code> bounds how long a streamed attempt may go without
+producing its first frame, then fails over. It is a good hang detector and a
+poor latency control, because every firing is a <em>tax</em>: the client waits the
+full deadline on the first provider and then waits again for the second.</p>
+<p>That cost is acceptable when the first provider is broken. It is not acceptable
+when the first provider is merely slow, which is the common case for a
+self-hosted upstream whose time-to-first-token is <strong>load-dependent</strong>:</p>
+<ul>
+<li>Under load, first-token latency rises. A deadline chosen to catch stalls
+starts catching the ordinary upper tail instead.</li>
+<li>Each failover then adds the whole deadline to a request that would have
+completed shortly after it.</li>
+<li>The result is a cluster of client latencies just above the deadline — caused
+by the mitigation rather than the upstream.</li>
+</ul>
+<p>Raising the deadline removes the manufactured cluster but abandons the slow
+tail. Lowering it converts more ordinary requests into double-waits. There is
+no good value, because a per-request deadline can only ever react <em>after</em>
+paying its own cost.</p>
+<h2 id="why-a-binary-circuit-breaker-is-not-enough"><a class="header" href="#why-a-binary-circuit-breaker-is-not-enough">Why a binary circuit breaker is not enough</a></h2>
+<p>The obvious fix is a circuit breaker: watch first-token latency, and when it
+degrades, send traffic to the next provider instead of paying the deadline per
+request. That removes the per-request tax — the cost collapses from “every
+affected request” to “one probe per interval”.</p>
+<p>But a naive breaker oscillates when the upstream’s latency is load-dependent:</p>
+<ol>
+<li>Latency degrades under full load; the breaker opens.</li>
+<li>All traffic moves away, so the upstream goes idle.</li>
+<li>A probe arrives at an idle upstream and is fast, so the breaker closes.</li>
+<li>Full load returns, latency degrades, and the breaker opens again.</li>
+</ol>
+<p>The measurement taken at trickle load does not predict behaviour at full load,
+so the breaker hunts forever. This is not a tuning problem: the stable answer
+is usually a <em>split</em> — the upstream serves the share it can serve within
+budget, and the remainder goes elsewhere — and a two-position control cannot
+express a split.</p>
+<h2 id="design-a-controlled-share"><a class="header" href="#design-a-controlled-share">Design: a controlled share</a></h2>
+<p>Replace the binary open/closed state with a <strong>share</strong> <code>f ∈ [0, 1]</code>: the
+fraction of eligible requests for which the preferred provider is tried first.</p>
+<h3 id="the-control-signal-is-a-rate-not-an-event"><a class="header" href="#the-control-signal-is-a-rate-not-an-event">The control signal is a rate, not an event</a></h3>
+<p>A single slow request must not move the share. Any realistic first-token
+distribution has a tail, so at <em>every</em> sustainable share some requests exceed
+any fixed budget. If each breach triggered a decrease, the share would decay to
+its floor regardless of actual capacity, and it would decay faster at higher
+request volumes — making the control a function of traffic rather than of
+service quality.</p>
+<p>The controller therefore targets a <strong>breach rate against a latency budget</strong>,
+which is a statement of intent that can actually be met:</p>
+<ul>
+<li>A <strong>breach</strong> is an attempt whose first token did not arrive within
+<code>latency_budget_ms</code>, or whose provider answered with an overload status.</li>
+<li>Over a sliding window of at least <code>min_samples</code> completed observations,
+compute the observed breach rate.</li>
+<li>If it exceeds <code>breach_rate_target</code>, decrease: <code>f *= share_decay</code>.</li>
+<li>If it has stayed at or below <code>recovery_breach_rate</code> for <code>dwell_ms</code>, increase:
+<code>f += share_step</code>.</li>
+<li>Between the two, hold.</li>
+</ul>
+<p>The gap between the thresholds is hysteresis. A single threshold judged on a
+small sample decreases on noise: at a true breach rate exactly on a 5% target,
+50 samples exceed it about half the time. Separating “clearly overloaded” from
+“clearly healthy” lets the controller decide on smaller windows without hunting.</p>
+<p>Decrease fast, increase slowly. The asymmetry is intended to reduce oscillation
+and approach the largest share whose breach rate stays within the band.</p>
+<p>A decrease clears the window: samples taken at the old share say nothing about
+the new one, and a stale overloaded window must not trigger a second decrease.
+An increase keeps the window, because a window that is still healthy after a
+step is evidence for the next step too. Each adjustment is still followed by a
+dwell before the next, so every increase is re-measured at the higher share
+before another is allowed.</p>
+<h3 id="properties-worth-preserving"><a class="header" href="#properties-worth-preserving">Properties worth preserving</a></h3>
+<ul>
+<li><strong>Never remove a provider from the pool.</strong> <code>f</code> biases which provider is tried
+<em>first</em>. A demoted provider is still reachable, and existing failover
+semantics are untouched.</li>
+<li><strong>Keep a floor on <code>f</code>.</strong> A small non-zero share preserves a live measurement
+of the preferred provider, so recovery is observed from real traffic rather
+than synthetic probes. This matters more than it looks — see the scoping rule
+below, which makes preferred-provider samples the <em>only</em> control input.</li>
+<li><strong>Disabled means today’s behaviour.</strong> With the controller off, selection and
+failover behave exactly as they do now.</li>
+</ul>
+<h2 id="where-it-hooks-into-the-code"><a class="header" href="#where-it-hooks-into-the-code">Where it hooks into the code</a></h2>
+<h3 id="two-kinds-of-observation"><a class="header" href="#two-kinds-of-observation">Two kinds of observation</a></h3>
+<p>The controller needs two distinct inputs, and conflating them would corrupt it:</p>
+<ul>
+<li>An <strong>uncensored sample</strong> — an observed first-token latency.</li>
+<li>A <strong>breach</strong> — the deadline expired. This establishes only that first-token
+latency exceeded the deadline, a censored lower bound. It is <em>not</em> a latency
+measurement and must never be recorded as one; feeding the deadline value
+into a latency histogram would bias every statistic drawn from it.</li>
+</ul>
+<p>Both feed the breach-rate calculation. Only uncensored samples feed the latency
+histogram.</p>
+<p>The implemented breach counter counts <strong>failover deadline</strong> expiries. The
+controller’s latency budget is a separate threshold: a timeout earlier than the
+budget cannot establish a budget breach. Controller configuration must therefore
+require any armed failover deadline to be at least the latency budget. A slow
+observed frame can establish a budget breach without firing the failover
+deadline. Neither outcome may count twice in the controller’s denominator.</p>
+<p>The exported observation metrics are not sufficient controller input: even
+strict streams can outlast the existing peek’s event or time limits and be
+forwarded unobserved. The controller therefore observes eligible frames after the peek and tracks
+unknown outcomes explicitly, rather than counting them as healthy or estimating
+a rate from the exported histogram.</p>
+<h3 id="only-the-preferred-providers-attempts-are-control-input"><a class="header" href="#only-the-preferred-providers-attempts-are-control-input">Only the preferred provider’s attempts are control input</a></h3>
+<p>Once <code>1 - f</code> of traffic is being sent to alternates, those alternates are also
+producing first-token observations. They must <strong>not</strong> update <code>f</code>. A slow
+alternate would otherwise demote a healthy preferred provider, and a fast
+alternate would ramp up a struggling one — in both cases the controller would
+be steering on a signal from the wrong upstream.</p>
+<p>Observations are therefore attributed to the provider actually attempted, and
+only attempts against the preferred provider adjust the share. Observations
+from alternates are still exported, because they are useful for comparing
+providers, but they are inert as control input.</p>
+<h3 id="where-an-uncensored-sample-can-be-taken"><a class="header" href="#where-an-uncensored-sample-can-be-taken">Where an uncensored sample can be taken</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Site</th><th>What it establishes</th><th>Available for</th></tr>
+</thead>
+<tbody>
+<tr><td>Response headers arrive</td><td>Headers only — not a first token</td><td>All responses</td></tr>
+<tr><td>Lead-frame read (<code>read_lead_frames</code>)</td><td>First decisive SSE frame</td><td>Strict-mode 2xx SSE only</td></tr>
+<tr><td>Deadline expiry</td><td>Breach (censored)</td><td>Wherever the deadline is armed</td></tr>
+</tbody>
+</table>
+</div>
+<p>Header arrival is <strong>not</strong> a first-token sample. For a streamed response the
+headers can arrive long before the first token, so it cannot stand in for one.</p>
+<p>The lead-frame read is where the exported histogram observes first frames, and
+it is gated: the enclosing branch requires <code>(200..300).contains(&amp;status) &amp;&amp; state.targets.strict_mode</code>. Non-strict SSE is forwarded without a lead-frame
+peek, deliberately — the pass-through path avoids forcing buffering and SSE
+re-framing onto streams that would otherwise stream straight through.</p>
+<p>Consequences to accept explicitly:</p>
+<ul>
+<li>The first-token histogram is populated <strong>only for strict-mode SSE traffic</strong>.
+For non-strict traffic there are no uncensored samples, so a controller there
+would have breaches and nothing else, and could never ramp back up.</li>
+<li>Extending coverage to non-strict traffic needs a pass-through-safe observer
+that timestamps the first <code>data:</code> frame <strong>without</strong> re-framing or buffering
+the stream, and that ignores keep-alive comments. That is a separate opt-in
+step, not a free extension.</li>
+</ul>
+<h3 id="what-counts-as-a-first-token"><a class="header" href="#what-counts-as-a-first-token">What counts as a first token</a></h3>
+<p><code>classify_sse_event</code> distinguishes <code>Data</code> from the <code>[DONE]</code> sentinel’s <code>Done</code>
+variant. <code>read_lead_frames</code> sets <code>saw_data</code> for both, preserving the existing
+non-empty verdict, but sets <code>saw_content</code> only for <code>Data</code>. The histogram uses
+<code>saw_content</code>, so <code>[DONE]</code>-only streams neither produce samples nor become
+retryable empty responses. Keep-alive comments do not set either flag.</p>
+<p>A sample measures the first non-sentinel data frame, which may contain metadata
+rather than generated text. Observing literal token content is not implemented.</p>
+<h3 id="decision-scoped-to-the-priority-strategy"><a class="header" href="#decision-scoped-to-the-priority-strategy">Decision: scoped to the priority strategy</a></h3>
+<p>Provider selection lives in <code>load_balancer.rs</code>: <code>select_iter</code> yields providers
+lazily, and <code>select_excluding</code> dispatches to <code>select_priority</code> (definition
+order, first available) or <code>select_least_connections</code> (lowest <code>active/weight</code>,
+weighted-random tiebreak).</p>
+<p><strong>The controller is defined for <code>LoadBalanceStrategy::Priority</code> only.</strong> Under
+<code>Priority</code> the preferred provider is unambiguous — first in definition order —
+and skipping it genuinely hands the first attempt to the next provider.</p>
+<p><code>WeightedRandom</code> is out of scope, for two concrete reasons:</p>
+<ul>
+<li>Leaving the preferred provider <em>eligible</em> does not make it <em>first</em>.
+<code>select_least_connections</code> ranks by lowest <code>active/weight</code> and consults
+weights only to break ties, so the realised preferred-first rate would sit
+below <code>f</code> by an amount that varies with load. Folding <code>f</code> into weights does
+not fix this — weights there are a least-connections normaliser, not a
+proportional splitter.</li>
+<li>Seeding the shared exclusion set is unsafe. <code>SelectIter::next</code> only clears
+exclusions when <code>select_excluding</code> returns <code>None</code>, so while any alternate
+remains selectable a seeded exclusion persists and the preferred provider is
+unreachable for the rest of that request.</li>
+</ul>
+<p>The bias must therefore be a <strong>first-attempt-only choice</strong>, expressed as an
+explicit override of the first provider rather than by mutating the exclusion
+set: with probability <code>1 - f</code>, begin at the next provider, then let subsequent
+attempts proceed exactly as they do today, with the preferred provider still
+reachable. Supporting <code>WeightedRandom</code> would require that override to carry a
+provider identity into a freshly initialised iterator, and is deferred.</p>
+<h3 id="state-and-lifetime"><a class="header" href="#state-and-lifetime">State and lifetime</a></h3>
+<p><code>ProviderPool</code> is cloned per request out of the <code>Targets</code> map, and its fields
+are plain values, so shared mutable state must sit behind an <code>Arc</code> — exactly as
+<code>Provider</code>’s active-connection counter already does.</p>
+<p>Config reloads rebuild pools. The watcher calls <code>adopt_provider_state</code> on the new
+pool before inserting it, which carries live state across the reload.</p>
+<p>Controller state is carried the same way, but <strong>not unconditionally</strong>. A single
+pool-level share has no per-provider matching, so adopting blindly would apply a
+share learned about one upstream to whatever now sits first in definition order.
+Adoption therefore requires the same preferred provider identity, AIMD
+parameters and explicit deadline.</p>
+<p>A pool can also lose eligibility without its configuration changing: an
+autoscaler disabling a self-hosted preferred provider leaves one provider. The
+controller is parked in that pool, carried through further reloads, and resumed
+when the same preferred provider returns. Retiring it instead would reset the
+share every time capacity is scaled down and back up, which for a frequently
+scaled model means the controller never keeps what it learned.</p>
+<h2 id="configuration"><a class="header" href="#configuration">Configuration</a></h2>
+<p>Configure <code>FallbackConfig.aimd</code> alongside <code>first_token_timeout_ms</code>. AIMD defaults are applied to eligible pools; model/pool overrides use these fields:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>latency_budget_ms</code></td><td>First-token latency defining a breach</td></tr>
+<tr><td><code>breach_rate_target</code></td><td>Breach rate above which the share decreases</td></tr>
+<tr><td><code>recovery_breach_rate</code></td><td>Breach rate at or below which the share may increase</td></tr>
+<tr><td><code>window_samples</code></td><td>Completed outcomes over which the rate is measured</td></tr>
+<tr><td><code>min_samples</code></td><td>Completed outcomes required before a latency-driven decision</td></tr>
+<tr><td><code>share_step</code></td><td>Additive increase per healthy dwell or idle interval</td></tr>
+<tr><td><code>share_decay</code></td><td>Multiplicative decrease when the rate is exceeded</td></tr>
+<tr><td><code>share_floor</code></td><td>Minimum share retained for measurement</td></tr>
+<tr><td><code>dwell_ms</code></td><td>Minimum time between adjustments, and healthy time before an increase</td></tr>
+<tr><td><code>idle_recovery_ms</code></td><td>Interval that earns a step while samples are too few to judge; <code>0</code> disables</td></tr>
+<tr><td><code>overload_statuses</code></td><td>Upstream error statuses from the preferred provider counted as breaches</td></tr>
+</tbody>
+</table>
+</div>
+<p>Dwell and window size matter more than they look: a first-token observation
+only exists once the attempt produces its first token or breaches, so decisions
+lag the traffic that caused them. And because only preferred-provider attempts
+are control input, a low share yields observations slowly — which is what the
+share floor and idle recovery protect.</p>
+<h3 id="per-model-values"><a class="header" href="#per-model-values">Per-model values</a></h3>
+<p>Dwctl stores <code>first_token_timeout_ms</code> and nullable JSONB <code>aimd</code> on deployed
+models. Create/update/read and both standard/composite sync paths carry them.
+AIMD is accepted by the API only on priority composites with fallback enabled.
+Rows with null overrides use the defaults above, so default changes apply to them
+on the next routing reload; stored overrides keep their values, and members they
+omit use the defaults.</p>
+<h2 id="observability"><a class="header" href="#observability">Observability</a></h2>
+<p>The metrics recorder deliberately runs with idle-timeout and eviction
+<strong>disabled</strong>, because the autoscaler reads an absent <code>onwards_model_inflight</code>
+series as “genuinely zero in-flight” and evicting a long-lived stream’s gauge
+would tear a worker down mid-stream. Every label combination therefore persists
+for the lifetime of the process, so every label must be bounded by
+configuration rather than by traffic.</p>
+<p>That rules out provider URLs as labels. It does <strong>not</strong> allow alias-only labels
+either: a composite alias can carry several named <code>ProviderPool</code>s, whose
+independent controllers would otherwise write the same series and aggregate
+unrelated observations.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Metric</th><th>Type</th><th>Labels</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onwards_provider_share</code></td><td>gauge</td><td>model, pool</td></tr>
+<tr><td><code>onwards_share_adjustments_total</code></td><td>counter</td><td>model, pool, direction</td></tr>
+<tr><td><code>onwards_aimd_active</code></td><td>gauge</td><td>model, pool</td></tr>
+<tr><td><code>onwards_aimd_window_samples</code></td><td>gauge</td><td>model, pool</td></tr>
+<tr><td><code>onwards_aimd_window_breach_rate</code></td><td>gauge</td><td>model, pool</td></tr>
+<tr><td><code>onwards_aimd_in_flight</code></td><td>gauge</td><td>model, pool</td></tr>
+<tr><td><code>onwards_aimd_unknown_total</code></td><td>counter</td><td>model, pool</td></tr>
+<tr><td><code>onwards_aimd_overload_breaches_total</code></td><td>counter</td><td>model, pool, status</td></tr>
+<tr><td><code>onwards_first_token_seconds</code></td><td>histogram</td><td>model, pool, role</td></tr>
+<tr><td><code>onwards_first_token_breaches_total</code></td><td>counter</td><td>model, pool, role</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>model</code> is the alias, matching the existing <code>onwards_model_inflight{model}</code>
+convention. <code>pool</code> is the resolved pool name, bounded by configuration. <code>role</code>
+is <code>preferred</code> or <code>alternate</code>, and <code>status</code> is bounded by <code>overload_statuses</code>.
+The controller series carry no <code>role</code>, since one controller governs one pool.</p>
+<p><code>onwards_first_token_seconds</code> has real histogram buckets, including an exact
+10-second edge, in both the onwards recorder and dwctl’s; without them it would
+render as a per-process summary whose quantiles cannot be aggregated across
+replicas. Embedders installing their own recorder can reuse
+<code>onwards::FIRST_TOKEN_SECONDS_BUCKETS</code>.</p>
+<h3 id="reading-the-share"><a class="header" href="#reading-the-share">Reading the share</a></h3>
+<p>A share that settles well below 1.0 is an <strong>indicator</strong> of capacity shortfall,
+not proof of it. The controller’s inputs are classified to keep it meaningful:</p>
+<ul>
+<li>Slow first frames, deadline expiries at or after the budget, and overload
+statuses are breaches — each says the preferred provider could not serve the
+request in time.</li>
+<li>Other failures — connection errors, non-overload error statuses, cancellations
+— are unknown and excluded, so an outage of a different kind does not read as a
+capacity limit.</li>
+</ul>
+<p>Use the window gauges to tell a healthy steady state from one that has too little
+signal. A share at 1.0 with a low <code>onwards_aimd_window_samples</code> and a rising
+<code>onwards_aimd_unknown_total</code> means the controller cannot see enough outcomes to
+judge, not that the provider is healthy. <code>onwards_aimd_window_breach_rate</code> shows
+where the pool sits relative to the two thresholds.</p>
+<p>Named continuation pools keep their deterministic failover order and explicitly opt out of AIMD.
+Catalog provisioning preserves API overrides while routing remains compatible, and clears enabled
+AIMD overrides when the catalog changes to weighted routing or disables fallback.</p>
+<p>The controller series are updated by eligible requests and observations.
+<code>onwards_aimd_active</code> drops to 0 when a controller is parked or retired. As with
+the other non-evicting metrics, a disabled or idle pool retains its last published
+share; read it together with <code>onwards_aimd_active</code> and recent adjustment activity.</p>
+<h2 id="validation"><a class="header" href="#validation">Validation</a></h2>
+<p>Deterministic controller tests cover the hysteresis band, dwell, fresh generations
+after decreases, window retention after increases, idle recovery, parking and
+resumption, unknown exclusion, decisions with attempts in flight, overload
+statuses, share limits and a load-dependent capacity simulation. Selection tests
+cover alternate-first cascades, concurrency guards, reload adoption and parking
+across a disabled preferred provider. HTTP tests cover late frames, censored
+deadlines, overload statuses from the preferred provider, realtime-only failover
+statuses, exempt/nonstrict traffic, byte preservation and upstream errors.
+Database/API tests cover round trips, merged PATCH validation, clearing and
+onwards sync.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="contributing.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="contributing.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-c22b7243.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

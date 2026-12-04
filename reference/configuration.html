@@ -1,0 +1,1089 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Configuration Reference - Doubleword Control Layer</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="Documentation for the Doubleword Control Layer">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="../favicon-8114d1fc.png">
+        <link rel="stylesheet" href="../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../css/general-0392ca55.css">
+        <link rel="stylesheet" href="../css/chrome-fc474251.css">
+        <link rel="stylesheet" href="../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex-6ef5746a.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc-71621239.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Doubleword Control Layer</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/doublewordai/control-layer-public" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/doublewordai/control-layer-public/edit/main/docs/src/reference/configuration.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <span class=fa-svg id="git-edit-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M421.7 220.3l-11.3 11.3-22.6 22.6-205 205c-6.6 6.6-14.8 11.5-23.8 14.1L30.8 511c-8.4 2.5-17.5 .2-23.7-6.1S-1.5 489.7 1 481.2L38.7 353.1c2.6-9 7.5-17.2 14.1-23.8l205-205 22.6-22.6 11.3-11.3 33.9 33.9 62.1 62.1 33.9 33.9zM96 353.9l-9.3 9.3c-.9 .9-1.6 2.1-2 3.4l-25.3 86 86-25.3c1.3-.4 2.5-1.1 3.4-2l9.3-9.3H112c-8.8 0-16-7.2-16-16V353.9zM453.3 19.3l39.4 39.4c25 25 25 65.5 0 90.5l-14.5 14.5-22.6 22.6-11.3 11.3-33.9-33.9-62.1-62.1L314.3 67.7l11.3-11.3 22.6-22.6 14.5-14.5c25-25 65.5-25 90.5 0z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="configuration-reference"><a class="header" href="#configuration-reference">Configuration Reference</a></h1>
+<blockquote>
+<p>Reference guide for configuring the Control Layer using YAML and environment variables.</p>
+</blockquote>
+<p>The Control Layer uses a YAML configuration file with environment variable overrides for all settings.</p>
+<h2 id="configuration-file-location"><a class="header" href="#configuration-file-location">Configuration File Location</a></h2>
+<p>The configuration file is named <code>config.yaml</code> by default. The system checks:</p>
+<ol>
+<li>Path specified via <code>--config</code> CLI flag</li>
+<li>Path in <code>DWCTL_CONFIG</code> environment variable</li>
+<li><code>./config.yaml</code> in the current directory</li>
+</ol>
+<p>For Docker deployments, mount your config at <code>/app/config.yaml</code>.</p>
+<h2 id="environment-variable-overrides"><a class="header" href="#environment-variable-overrides">Environment Variable Overrides</a></h2>
+<p>Any setting can be overridden with environment variables prefixed with <code>DWCTL_</code>. Nested keys use double underscores:</p>
+<pre><code class="language-bash">DWCTL_PORT=8080
+DWCTL_AUTH__NATIVE__ENABLED=false
+DWCTL_DATABASE__POOL__MAX_CONNECTIONS=20
+</code></pre>
+<p>The special <code>DATABASE_URL</code> variable (no prefix) sets the database connection string.</p>
+<h2 id="core-settings"><a class="header" href="#core-settings">Core Settings</a></h2>
+<h3 id="server"><a class="header" href="#server">Server</a></h3>
+<pre><code class="language-yaml">host: "0.0.0.0"
+port: 3001
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>host</code></td><td>string</td><td><code>"0.0.0.0"</code></td><td>Network interface to bind to. Use <code>127.0.0.1</code> for local-only access.</td></tr>
+<tr><td><code>port</code></td><td>integer</td><td><code>3001</code></td><td>TCP port for the HTTP server.</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="secret-key"><a class="header" href="#secret-key">Secret Key</a></h3>
+<pre><code class="language-yaml">secret_key: "your-secret-key-here"
+</code></pre>
+<p>Required when native authentication is enabled. Used for JWT signing. Generate with:</p>
+<pre><code class="language-bash">openssl rand -base64 32
+</code></pre>
+<h3 id="admin-user"><a class="header" href="#admin-user">Admin User</a></h3>
+<pre><code class="language-yaml">admin_email: "admin@example.com"
+admin_password: "change-me-in-production"
+</code></pre>
+<p>Created on first startup if it doesn’t exist. The admin user has the <code>PlatformManager</code> role.</p>
+<blockquote>
+<p><strong>Danger</strong></p>
+<p>Change the default admin password immediately in production!</p>
+</blockquote>
+<h3 id="model-provisioning"><a class="header" href="#model-provisioning">Model Provisioning</a></h3>
+<pre><code class="language-yaml">model_provisioning:
+  enabled: true
+  directory: /app/model-provisioning.d
+  org_overlays_directory: /app/org-overlays.d
+  account_limits_directory: /app/account-limits.d
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>enabled</code></td><td>boolean</td><td><code>false</code></td><td>Apply the declarative model catalog during startup.</td></tr>
+<tr><td><code>directory</code></td><td>path</td><td><code>/app/model-provisioning.d</code></td><td>Directory containing one <code>.yaml</code> or <code>.yml</code> document per canonical model.</td></tr>
+<tr><td><code>org_overlays_directory</code></td><td>path</td><td><code>/app/org-overlays.d</code></td><td>Directory containing one <code>.yaml</code> or <code>.yml</code> document per organisation with per-model serving overrides (<code>targets</code>, which are scheduling hints and never change the class or price; <code>self_hosted_only</code>; prices). Applied after the model catalog when <code>enabled</code> is set. A missing directory is an empty catalog, so a deployment that does not mount one applies no overlays; an existing path that is not a directory fails startup.</td></tr>
+<tr><td><code>account_limits_directory</code></td><td>path</td><td><code>/app/account-limits.d</code></td><td>Directory containing one <code>.yaml</code> or <code>.yml</code> document per account with its own realtime in-flight limits, prices, scheduling priority and latency targets on virtual models. Applied after the model catalog and organisation overlays when <code>enabled</code> is set; limits replace every stored per-account limit, and the other settings are owned row by row. A missing directory changes nothing; an empty one clears what the files own. See <a href="./model-provisioning.html#account-limits">Account limits</a>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>When enabled, the directory must exist. Startup fails before any provisioning
+writes if loading, validation, or a referenced endpoint/group lookup fails.
+See <a href="model-provisioning.html">Model Provisioning</a> for the document format and
+ownership rules.</p>
+<h2 id="database-configuration"><a class="header" href="#database-configuration">Database Configuration</a></h2>
+<p>The Control Layer requires PostgreSQL. Two modes are available:</p>
+<h3 id="external-database-recommended"><a class="header" href="#external-database-recommended">External Database (Recommended)</a></h3>
+<pre><code class="language-yaml">database:
+  type: external
+  url: "postgres://user:pass@localhost:5432/control_layer"
+  replica_url: "postgres://user:pass@replica:5432/control_layer"  # Optional
+  pool:
+    max_connections: 10
+    min_connections: 0
+    acquire_timeout_secs: 30
+    idle_timeout_secs: 600
+    max_lifetime_secs: 1800
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>url</code></td><td>string</td><td>-</td><td>PostgreSQL connection URL.</td></tr>
+<tr><td><code>replica_url</code></td><td>string</td><td>-</td><td>Optional read replica URL.</td></tr>
+<tr><td><code>pool.max_connections</code></td><td>integer</td><td><code>10</code></td><td>Maximum connections in pool.</td></tr>
+<tr><td><code>pool.min_connections</code></td><td>integer</td><td><code>0</code></td><td>Minimum idle connections.</td></tr>
+<tr><td><code>pool.acquire_timeout_secs</code></td><td>integer</td><td><code>30</code></td><td>Max wait for a connection.</td></tr>
+<tr><td><code>pool.idle_timeout_secs</code></td><td>integer</td><td><code>600</code></td><td>Close idle connections after N seconds.</td></tr>
+<tr><td><code>pool.max_lifetime_secs</code></td><td>integer</td><td><code>1800</code></td><td>Maximum connection lifetime.</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="embedded-database"><a class="header" href="#embedded-database">Embedded Database</a></h3>
+<p>For development or single-node deployments, use the embedded PostgreSQL database:</p>
+<pre><code class="language-yaml">database:
+  type: embedded
+  data_dir: ".dwctl_data/postgres"
+  persistent: false
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>data_dir</code></td><td>string</td><td>-</td><td>Directory for database files.</td></tr>
+<tr><td><code>persistent</code></td><td>boolean</td><td><code>false</code></td><td>Persist data between restarts.</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="component-databases"><a class="header" href="#component-databases">Component Databases</a></h3>
+<p>The batch processing system (Fusillade) and request logging (Outlet) can use separate databases or schemas:</p>
+<pre><code class="language-yaml">database:
+  # ... main database config ...
+  fusillade:
+    mode: schema      # Use schema in main database
+    name: "fusillade"
+    pool:
+      max_connections: 20
+      min_connections: 2
+  outlet:
+    mode: dedicated   # Use separate database
+    url: "postgres://user:pass@localhost:5432/outlet"
+    pool:
+      max_connections: 5
+</code></pre>
+<h2 id="authentication-configuration"><a class="header" href="#authentication-configuration">Authentication Configuration</a></h2>
+<p>At least one authentication method must be enabled.</p>
+<h3 id="native-authentication"><a class="header" href="#native-authentication">Native Authentication</a></h3>
+<p>Username/password authentication with session cookies:</p>
+<pre><code class="language-yaml">auth:
+  native:
+    enabled: true
+    allow_registration: false
+    password:
+      min_length: 8
+      max_length: 64
+      argon2_memory_kib: 19456
+      argon2_iterations: 2
+      argon2_parallelism: 1
+    session:
+      timeout: "24h"
+      cookie_name: "dwctl_session"
+      cookie_secure: true
+      cookie_same_site: "strict"
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>enabled</code></td><td>boolean</td><td><code>true</code></td><td>Enable native login.</td></tr>
+<tr><td><code>allow_registration</code></td><td>boolean</td><td><code>false</code></td><td>Allow self-registration.</td></tr>
+<tr><td><code>password.min_length</code></td><td>integer</td><td><code>8</code></td><td>Minimum password length.</td></tr>
+<tr><td><code>password.max_length</code></td><td>integer</td><td><code>64</code></td><td>Maximum password length.</td></tr>
+<tr><td><code>password.argon2_*</code></td><td>integer</td><td>-</td><td>Argon2 hashing parameters. Lower values speed up tests.</td></tr>
+<tr><td><code>session.timeout</code></td><td>duration</td><td><code>"24h"</code></td><td>Session expiration.</td></tr>
+<tr><td><code>session.cookie_secure</code></td><td>boolean</td><td><code>true</code></td><td>Require HTTPS for cookies.</td></tr>
+<tr><td><code>session.cookie_same_site</code></td><td>string</td><td><code>"strict"</code></td><td>SameSite attribute: <code>strict</code>, <code>lax</code>, or <code>none</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="email-for-password-resets"><a class="header" href="#email-for-password-resets">Email for Password Resets</a></h3>
+<p>Configure email transport for password reset functionality:</p>
+<p><strong>File transport</strong> (development):</p>
+<pre><code class="language-yaml">auth:
+  native:
+    email:
+      type: file
+      path: "./emails"
+      from_email: "noreply@example.com"
+      from_name: "Control Layer"
+      password_reset:
+        token_expiry: "30m"
+        base_url: "http://localhost:3001"
+</code></pre>
+<p><strong>SMTP transport</strong> (production):</p>
+<pre><code class="language-yaml">auth:
+  native:
+    email:
+      type: smtp
+      host: "smtp.example.com"
+      port: 587
+      username: "noreply@example.com"
+      password: "smtp-password"
+      use_tls: true
+      from_email: "noreply@example.com"
+      from_name: "Control Layer"
+      password_reset:
+        token_expiry: "30m"
+        base_url: "https://app.example.com"
+</code></pre>
+<h3 id="proxy-header-authentication"><a class="header" href="#proxy-header-authentication">Proxy Header Authentication</a></h3>
+<p>For use with identity-aware proxies (SSO):</p>
+<pre><code class="language-yaml">auth:
+  proxy_header:
+    enabled: false
+    header_name: "x-doubleword-user"
+    email_header_name: "x-doubleword-email"
+    groups_field_name: "x-doubleword-user-groups"
+    provider_field_name: "x-doubleword-sso-provider"
+    auto_create_users: true
+    import_idp_groups: false
+    blacklisted_sso_groups:
+      - "external-contractors"
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>enabled</code></td><td>boolean</td><td><code>false</code></td><td>Enable proxy header auth.</td></tr>
+<tr><td><code>header_name</code></td><td>string</td><td><code>"x-doubleword-user"</code></td><td>Header with unique user ID.</td></tr>
+<tr><td><code>email_header_name</code></td><td>string</td><td><code>"x-doubleword-email"</code></td><td>Header with user email.</td></tr>
+<tr><td><code>groups_field_name</code></td><td>string</td><td><code>"x-doubleword-user-groups"</code></td><td>Header with comma-separated groups.</td></tr>
+<tr><td><code>auto_create_users</code></td><td>boolean</td><td><code>true</code></td><td>Create users automatically.</td></tr>
+<tr><td><code>import_idp_groups</code></td><td>boolean</td><td><code>false</code></td><td>Sync groups from IdP.</td></tr>
+<tr><td><code>blacklisted_sso_groups</code></td><td>list</td><td><code>[]</code></td><td>Groups to exclude from import.</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="default-user-roles"><a class="header" href="#default-user-roles">Default User Roles</a></h3>
+<p>Roles assigned to new users (admin excluded):</p>
+<pre><code class="language-yaml">auth:
+  default_user_roles:
+    - StandardUser
+    - BatchAPIUser
+    - BackgroundInferenceUser
+</code></pre>
+<p>Available roles:</p>
+<ul>
+<li><code>StandardUser</code> - Base access (always included, cannot be removed)</li>
+<li><code>RequestViewer</code> - Read-only access to request logs</li>
+<li><code>BillingManager</code> - Credit and billing management</li>
+<li><code>BatchAPIUser</code> - Batch file and job management</li>
+<li><code>BackgroundInferenceUser</code> - Spare-capacity background inference submission</li>
+</ul>
+<h3 id="security-settings"><a class="header" href="#security-settings">Security Settings</a></h3>
+<pre><code class="language-yaml">auth:
+  security:
+    jwt_expiry: "24h"
+    cors:
+      allowed_origins:
+        - "https://app.example.com"
+      allow_credentials: true
+      max_age: 3600
+      exposed_headers:
+        - "location"
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>jwt_expiry</code></td><td>duration</td><td><code>"24h"</code></td><td>JWT token lifetime. Must be 5min-30days.</td></tr>
+<tr><td><code>cors.allowed_origins</code></td><td>list</td><td><code>["http://localhost:3001"]</code></td><td>Allowed CORS origins. Use <code>"*"</code> for any.</td></tr>
+<tr><td><code>cors.allow_credentials</code></td><td>boolean</td><td><code>true</code></td><td>Allow credentials. Cannot use with wildcard origin.</td></tr>
+<tr><td><code>cors.max_age</code></td><td>integer</td><td><code>3600</code></td><td>Preflight cache duration (seconds).</td></tr>
+</tbody>
+</table>
+</div>
+<blockquote>
+<p><strong>Warning</strong></p>
+<p>In production, ensure your frontend URL is listed in <code>allowed_origins</code>.</p>
+</blockquote>
+<h2 id="credits--payments"><a class="header" href="#credits--payments">Credits &amp; Payments</a></h2>
+<h3 id="initial-credits"><a class="header" href="#initial-credits">Initial Credits</a></h3>
+<pre><code class="language-yaml">credits:
+  initial_credits_for_standard_users: 10.00
+</code></pre>
+<p>Credits given to new users on creation. Set to <code>0</code> to disable.</p>
+<h3 id="payment-provider"><a class="header" href="#payment-provider">Payment Provider</a></h3>
+<p><strong>Stripe</strong> (production):</p>
+<pre><code class="language-yaml">payment:
+  stripe:
+    api_key: "sk_live_..."
+    webhook_secret: "whsec_..."
+    price_id: "price_..."
+    host_url: "https://app.example.com"
+    enable_invoice_creation: false
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>api_key</code></td><td>string</td><td>Stripe secret key (starts with <code>sk_</code>).</td></tr>
+<tr><td><code>webhook_secret</code></td><td>string</td><td>Webhook signing secret (starts with <code>whsec_</code>).</td></tr>
+<tr><td><code>price_id</code></td><td>string</td><td>Stripe price ID for credit purchases (starts with <code>price_</code>).</td></tr>
+<tr><td><code>host_url</code></td><td>string</td><td>Base URL for success/cancel redirects.</td></tr>
+<tr><td><code>enable_invoice_creation</code></td><td>boolean</td><td>Create invoices for sessions.</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Dummy provider</strong> (testing):</p>
+<pre><code class="language-yaml">payment:
+  dummy:
+    amount: 50.00
+    host_url: "http://localhost:3001"
+</code></pre>
+<p>Adds a fixed amount without real payment processing.</p>
+<h2 id="batches-configuration"><a class="header" href="#batches-configuration">Batches Configuration</a></h2>
+<p>Configure the batch inference API:</p>
+<pre><code class="language-yaml">batches:
+  enabled: true
+  allowed_completion_windows:
+    - "24h"
+    - "1h"
+    - "48h"
+  files:
+    max_file_size: 104857600        # 100 MB
+    default_expiry_seconds: 2592000 # 30 days
+    min_expiry_seconds: 3600        # 1 hour
+    max_expiry_seconds: 2592000     # 30 days
+    upload_buffer_size: 100
+    download_buffer_size: 100
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>enabled</code></td><td>boolean</td><td><code>true</code></td><td>Enable <code>/ai/v1/files</code> and <code>/ai/v1/batches</code> endpoints.</td></tr>
+<tr><td><code>allowed_completion_windows</code></td><td>list</td><td><code>["24h"]</code></td><td>SLA options users can select.</td></tr>
+<tr><td><code>files.max_file_size</code></td><td>integer</td><td><code>104857600</code></td><td>Maximum upload size in bytes. A gzip or zstd file is decoded as it uploads, and the limit applies to its decoded size; the compressed upload itself may not exceed the limit either.</td></tr>
+<tr><td><code>files.default_expiry_seconds</code></td><td>integer</td><td><code>2592000</code></td><td>Lifetime of file content. Sets <code>expires_at</code> on an upload that sends no <code>expires_after</code>, and on a batch’s output and error files, counted from the batch’s creation.</td></tr>
+<tr><td><code>files.min_expiry_seconds</code></td><td>integer</td><td><code>3600</code></td><td>Smallest <code>expires_after[seconds]</code> an upload may request.</td></tr>
+<tr><td><code>files.max_expiry_seconds</code></td><td>integer</td><td><code>2592000</code></td><td>Largest <code>expires_after[seconds]</code> an upload may request.</td></tr>
+</tbody>
+</table>
+</div>
+<p>The expiry settings must be positive and ordered <code>min_expiry_seconds &lt;= default_expiry_seconds &lt;= max_expiry_seconds</code>. They are validated even when <code>enabled</code> is <code>false</code>, and a config that breaks these rules is refused at startup.</p>
+<p><code>expires_at</code> decides when file content stops being available:</p>
+<ul>
+<li>An upload whose <code>expires_after[seconds]</code> is not an integer between <code>min_expiry_seconds</code> and <code>max_expiry_seconds</code> is rejected with 400.</li>
+<li><code>GET /ai/v1/files/{file_id}/content</code> returns 410 once the file is past its <code>expires_at</code>. File metadata stays readable after expiry.</li>
+<li><code>GET /ai/v1/batches/{batch_id}/results</code> returns 410 once the batch’s output or error file is past its <code>expires_at</code>.</li>
+<li>Output and error files expire <code>default_expiry_seconds</code> after the batch is created. OpenAI counts from when the batch completes instead, so here they expire up to one completion window earlier. Output and error files created before they were given an expiry are treated as expiring <code>default_expiry_seconds</code> after their creation.</li>
+</ul>
+<p>Stored batch content is deleted in weekly partitions by two retirement switches under <code>background_services.batch_daemon</code>, both <code>false</code> by default: <code>template_retirement_enabled</code> deletes batch inputs (request templates) and <code>batch_archive_retirement_enabled</code> deletes archived batch results. An enabled family deletes a week no earlier than <code>max_expiry_seconds</code> (rounded up to whole days) after the end of the week the content was created in. While either switch is on, a batch retry is refused with 400 once the batch or its input file is older than that period minus one day. The former <code>background_services.batch_daemon.batch_archive_retention_days</code> and <code>background_services.batch_daemon.template_retention_days</code> keys are deprecated and ignored; remove them.</p>
+<h2 id="background-services"><a class="header" href="#background-services">Background Services</a></h2>
+<h3 id="onwards-sync"><a class="header" href="#onwards-sync">Onwards Sync</a></h3>
+<p>Synchronizes configuration to the AI proxy routing layer:</p>
+<pre><code class="language-yaml">background_services:
+  onwards_sync:
+    enabled: true
+</code></pre>
+<blockquote>
+<p><strong>Note</strong></p>
+<p>Disable only if you’re not using the AI proxy functionality.</p>
+</blockquote>
+<h3 id="probe-scheduler"><a class="header" href="#probe-scheduler">Probe Scheduler</a></h3>
+<p>Runs health checks against model endpoints:</p>
+<pre><code class="language-yaml">background_services:
+  probe_scheduler:
+    enabled: true
+</code></pre>
+<p>Only runs on the leader instance when leader election is enabled.</p>
+<h3 id="batch-sla-metrics"><a class="header" href="#batch-sla-metrics">Batch SLA Metrics</a></h3>
+<p>Optional aggregate-only batch monitoring on the internal metrics endpoint:</p>
+<pre><code class="language-yaml">background_services:
+  batch_sla_metrics:
+    enabled: false
+    sample_interval: 30s
+    query_timeout: 10s
+    excluded_standard_models: []
+</code></pre>
+<p>Requires <code>enable_metrics: true</code>. The sampling interval must be at least 5s;
+query timeout must be positive and shorter than the interval. One replica per
+Fusillade database/schema collects a snapshot. Consumers must check collector
+health and freshness before using counts. See <a href="batch-sla-metrics.html">metric contract and rollout</a>.</p>
+<h3 id="batch-daemon"><a class="header" href="#batch-daemon">Batch Daemon</a></h3>
+<p>Processes batch inference jobs:</p>
+<pre><code class="language-yaml">background_services:
+  batch_daemon:
+    enabled: "leader"              # "always", "leader", or "never"
+    claim_batch_size: 100
+    default_model_concurrency: 10
+    claim_interval_ms: 1000
+    max_retries: 1000
+    timeout_ms: 600000             # 10 minutes per request
+    backoff_ms: 1000
+    backoff_factor: 2
+    max_backoff_ms: 10000
+    stop_before_deadline_ms: 900000  # 15 min safety buffer
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>enabled</code></td><td>string</td><td><code>"leader"</code></td><td>When to run: <code>always</code>, <code>leader</code>, or <code>never</code>.</td></tr>
+<tr><td><code>claim_batch_size</code></td><td>integer</td><td><code>100</code></td><td>Requests claimed per iteration.</td></tr>
+<tr><td><code>default_model_concurrency</code></td><td>integer</td><td><code>10</code></td><td>Concurrent requests per model.</td></tr>
+<tr><td><code>max_retries</code></td><td>integer</td><td><code>1000</code></td><td>Max retry attempts. <code>null</code> = unlimited until deadline.</td></tr>
+<tr><td><code>timeout_ms</code></td><td>integer</td><td><code>600000</code></td><td>Per-request timeout (10 min).</td></tr>
+<tr><td><code>stop_before_deadline_ms</code></td><td>integer</td><td><code>900000</code></td><td>Stop retrying before deadline (15 min buffer).</td></tr>
+</tbody>
+</table>
+</div>
+<h4 id="model-escalation"><a class="header" href="#model-escalation">Model Escalation</a></h4>
+<p>Route requests to fallback models when approaching SLA deadlines:</p>
+<pre><code class="language-yaml">background_services:
+  batch_daemon:
+    model_escalations:
+      "llama-3.1-70b":
+        escalation_model: "gpt-4o-mini"
+        escalation_api_key: "OPENAI_API_KEY"  # Environment variable name
+    sla_check_interval_seconds: 60
+    sla_thresholds:
+      - name: "warning"
+        threshold_seconds: 3600
+        action: "log"
+        allowed_states: ["pending"]
+      - name: "critical"
+        threshold_seconds: 900
+        action: "escalate"
+        allowed_states: ["pending", "claimed"]
+</code></pre>
+<h3 id="task-retention"><a class="header" href="#task-retention">Task Retention</a></h3>
+<p>Deletes expired Underway background tasks in bounded batches. Every task carries
+a <code>ttl</code> (14 days by default); nothing else removes finished tasks, so without this
+daemon the task table grows for the life of the installation and slows every
+task claim.</p>
+<pre><code class="language-yaml">background_services:
+  task_retention:
+    enabled: true
+    interval_seconds: 300
+    batch_size: 1000
+    batch_pause_milliseconds: 2000
+    min_age_days: 14
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>enabled</code></td><td>boolean</td><td><code>true</code></td><td>Run the retention daemon.</td></tr>
+<tr><td><code>interval_seconds</code></td><td>integer</td><td><code>300</code></td><td>Seconds between sweeps.</td></tr>
+<tr><td><code>batch_size</code></td><td>integer</td><td><code>1000</code></td><td>Rows deleted per statement; each batch is its own short transaction.</td></tr>
+<tr><td><code>batch_pause_milliseconds</code></td><td>integer</td><td><code>2000</code></td><td>Pause between batches of one sweep, to throttle a large backlog.</td></tr>
+<tr><td><code>min_age_days</code></td><td>integer</td><td><code>14</code></td><td>Tasks younger than this are never considered. A task’s own longer <code>ttl</code> is still honoured.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Every instance runs the daemon; an advisory lock collapses concurrent sweeps to
+one. Only <code>succeeded</code> and <code>failed</code> tasks are deleted; <code>pending</code> and <code>in_progress</code> tasks are preserved.
+Each batch has a 2-second lock timeout and a 30-second statement timeout.
+The daemon uses direct database connections for its session-level advisory lock. For a very large existing
+backlog, run <code>scripts/purge_underway_tasks.sh</code> once beforehand so the first
+sweeps stay short.</p>
+<h3 id="prompt-cache-retention"><a class="header" href="#prompt-cache-retention">Prompt Cache Retention</a></h3>
+<p>Deletes prompt-cache entries that expired more than a grace period ago, in bounded
+batches. Expired entries serve no request, but nothing else removes them, so without
+this daemon the prefix table keeps every prefix ever written.</p>
+<pre><code class="language-yaml">background_services:
+  prompt_cache_retention:
+    enabled: false
+    interval_seconds: 300
+    batch_size: 1000
+    batch_pause_milliseconds: 2000
+    grace_days: 7
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>enabled</code></td><td>boolean</td><td><code>false</code></td><td>Run the retention daemon. Off by default so a deployment chooses when to start clearing an existing history.</td></tr>
+<tr><td><code>interval_seconds</code></td><td>integer</td><td><code>300</code></td><td>Seconds between sweeps.</td></tr>
+<tr><td><code>batch_size</code></td><td>integer</td><td><code>1000</code></td><td>Rows deleted per statement; each batch is its own short transaction.</td></tr>
+<tr><td><code>batch_pause_milliseconds</code></td><td>integer</td><td><code>2000</code></td><td>Pause between batches of one sweep, to throttle a large backlog.</td></tr>
+<tr><td><code>grace_days</code></td><td>integer</td><td><code>7</code></td><td>Days an entry is kept after it expires. Usage recompute re-derives a past request’s cache split from the entries live at the time, so values below 7 are rejected.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Every instance runs the daemon; an advisory lock collapses concurrent sweeps to one.
+Entries are deleted oldest-expiry first; an entry that a request is refreshing or
+re-writing at that moment is skipped. Each batch has a 2-second lock timeout and a
+30-second statement timeout. At the default pace a sweep deletes at most about 1.8
+million entries an hour, so an installation with a long existing history clears it over
+several sweeps without a burst of write and vacuum load.</p>
+<h3 id="leader-election"><a class="header" href="#leader-election">Leader Election</a></h3>
+<p>For multi-instance deployments:</p>
+<pre><code class="language-yaml">background_services:
+  leader_election:
+    enabled: true
+</code></pre>
+<p>Uses PostgreSQL advisory locks. Only the leader runs probe scheduler and batch daemon (when set to <code>"leader"</code> mode).</p>
+<h2 id="model-sources"><a class="header" href="#model-sources">Model Sources</a></h2>
+<p>Seed model endpoints on first startup:</p>
+<pre><code class="language-yaml">model_sources:
+  - name: "openai"
+    url: "https://api.openai.com"
+    api_key: "sk-..."
+    sync_interval: "30s"
+    default_models:
+      - name: "gpt-4o"
+        add_to_everyone_group: true
+      - name: "gpt-4o-mini"
+        add_to_everyone_group: true
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>name</code></td><td>string</td><td>-</td><td>Identifier for the model source.</td></tr>
+<tr><td><code>url</code></td><td>string</td><td>-</td><td>Base URL of the OpenAI-compatible API.</td></tr>
+<tr><td><code>api_key</code></td><td>string</td><td>-</td><td>API key for authentication.</td></tr>
+<tr><td><code>sync_interval</code></td><td>duration</td><td><code>"10s"</code></td><td>How often to refresh model list.</td></tr>
+<tr><td><code>default_models</code></td><td>list</td><td>-</td><td>Models to auto-import on first run.</td></tr>
+</tbody>
+</table>
+</div>
+<blockquote>
+<p><strong>Note</strong></p>
+<p>Model sources are only seeded on first startup. After that, manage endpoints through the UI or API.</p>
+</blockquote>
+<h2 id="metadata"><a class="header" href="#metadata">Metadata</a></h2>
+<p>UI display settings:</p>
+<pre><code class="language-yaml">metadata:
+  region: "UK South"
+  organization: "ACME Corp"
+  title: "ACME AI Gateway"
+  docs_url: "https://docs.example.com"
+  docs_jsonl_url: "https://docs.example.com/jsonl"
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>region</code></td><td>string</td><td>-</td><td>Region displayed in UI header.</td></tr>
+<tr><td><code>organization</code></td><td>string</td><td>-</td><td>Organization name in UI header.</td></tr>
+<tr><td><code>title</code></td><td>string</td><td>-</td><td>Custom browser tab title.</td></tr>
+<tr><td><code>docs_url</code></td><td>string</td><td><code>"https://doublewordai.github.io/control-layer/"</code></td><td>Documentation link in header.</td></tr>
+<tr><td><code>docs_jsonl_url</code></td><td>string</td><td>-</td><td>JSONL docs link in batch upload modal.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="realtime-in-flight-limits"><a class="header" href="#realtime-in-flight-limits">Realtime In-Flight Limits</a></h2>
+<p>Each virtual model has a default number of realtime requests one account may
+have in flight on it (<code>realtime_inflight_limit</code>), and an
+<a href="./model-provisioning.html#account-limits">account limit file</a> can give one
+account a different limit. Replicas share their counts through Redis:</p>
+<pre><code class="language-yaml">limits:
+  realtime_inflight:
+    enforce: true
+    redis_url: rediss://:password@limits-redis.example:6379
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Setting</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>limits.realtime_inflight.enforce</code></td><td><code>false</code></td><td>Refuse requests over the limit. Off, every request is admitted, so defaults and account limits can be in place before the limit takes effect.</td></tr>
+<tr><td><code>limits.realtime_inflight.redis_url</code></td><td>unset</td><td>Redis holding the shared counts. Unset, or unreachable, each replica counts only its own requests.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>auth.rate_limits</code> is no longer used and is ignored if present.</p>
+<h2 id="batch-in-flight-limits"><a class="header" href="#batch-in-flight-limits">Batch In-Flight Limits</a></h2>
+<p>A virtual model’s <code>batch_capacity</code> also caps how many <strong>batch</strong> requests may be
+in flight on it at once. Unlike the realtime limit, this is a single global
+count for the model, not a per-account one: batch traffic is dispatched by
+worker pods, so the cap has to hold across all of them. It reuses the same
+Redis as the realtime limit but has its own switch:</p>
+<pre><code class="language-yaml">limits:
+  realtime_inflight:
+    enforce: true
+    redis_url: rediss://:password@limits-redis.example:6379
+  batch_inflight:
+    enforce: true
+    default_capacity: 200
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Setting</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>limits.batch_inflight.enforce</code></td><td><code>false</code></td><td>Refuse batch requests that would exceed a virtual model’s effective batch cap. Off, every batch request is admitted and no shared count is touched, so no cap applies however it was configured.</td></tr>
+<tr><td><code>limits.batch_inflight.default_capacity</code></td><td><code>200</code></td><td>Global batch cap for a virtual model that does not set its own positive <code>batch_capacity</code>. Set to <code>0</code> (or <code>null</code>) for no default. Must not be negative.</td></tr>
+</tbody>
+</table>
+</div>
+<p>A virtual model’s effective cap is its own <code>batch_capacity</code> when that is
+positive, otherwise <code>limits.batch_inflight.default_capacity</code>. This default only
+feeds the onwards cap: it does <strong>not</strong> change fusillade’s per-daemon <em>starting</em>
+concurrency, which keeps using
+<code>background_services.batch_daemon.default_model_concurrency</code> for models without
+an explicit <code>batch_capacity</code>. Because an enforced default caps <strong>every</strong> virtual
+model that has not set its own value, raise <code>default_capacity</code> (or set it per
+model) wherever batch runs higher than 200, or the first requests past the
+default will be refused.</p>
+<h3 id="why-realtime-and-batch-differ"><a class="header" href="#why-realtime-and-batch-differ">Why realtime and batch differ</a></h3>
+<p>Realtime has per-account limits and no per-model cap: when a model is full,
+the downstream answers <code>529</code>, and realtime traffic may grow into whatever
+capacity exists (the per-account limit keeps one tenant from consuming it
+all). Batch instead has a per-model cap, because batch must never crowd out
+realtime and can always be processed later — a refused batch request is
+rescheduled, not lost.</p>
+<h3 id="batch_capacity-means-two-things"><a class="header" href="#batch_capacity-means-two-things"><code>batch_capacity</code> means two things</a></h3>
+<p>The same <code>settings.batch_capacity</code> value now has two roles:</p>
+<ul>
+<li>fusillade’s <strong>starting</strong> per-daemon concurrency for the model, which
+adaptive concurrency may grow beyond, and</li>
+<li>the <strong>global</strong> onwards cap on batch requests in flight on the alias, once
+<code>limits.batch_inflight.enforce</code> is on.</li>
+</ul>
+<p>Enabling enforcement therefore turns <code>batch_capacity</code> from a per-pod starting
+point into a global ceiling. Raise the value to the intended global cap
+<strong>before</strong> turning enforcement on, or the first batch requests will be refused
+against the old, smaller starting point.</p>
+<p>The cap is shared by every kind of dispatched request: file batches, flex
+requests and background requests all count against the same per-model ceiling.</p>
+<h3 id="behaviour-over-the-cap"><a class="header" href="#behaviour-over-the-cap">Behaviour over the cap</a></h3>
+<p>The Redis connection is shared with <code>limits.realtime_inflight.redis_url</code>;
+reachability and per-replica fallback behave the same way. The two limits are
+independent and use separate key spaces, so realtime <code>realtime_inflight_limit</code>
+and batch <code>batch_capacity</code> can be enforced in any combination. A batch request
+over the cap is refused with <code>529</code> and code <code>batch_capacity_exceeded</code> (never
+<code>429</code>), naming the model and its cap, so the batch dispatcher backs off without
+spending a retry attempt and reschedules the request later.</p>
+<h2 id="openrouter-model-feed"><a class="header" href="#openrouter-model-feed">OpenRouter Model Feed</a></h2>
+<p><code>GET /ai/v1/integrations/openrouter/models</code> lists models in OpenRouter’s
+<a href="https://openrouter.ai/docs/guides/providers/integration">V2 provider format</a>,
+for OpenRouter’s provider monitor to poll. It takes any inference API key, like
+<code>/ai/v1/models</code>, and lists the models that key’s owner may use <strong>and</strong> that
+carry an OpenRouter listing (<code>settings.openrouter</code> in the
+<a href="./model-provisioning.html#openrouter-listing">model catalog</a>). Prices are that
+account’s realtime tariff, with cache-read and cache-write prices from its
+cache pricing. <code>/ai/v1/models</code> is unchanged.</p>
+<pre><code class="language-yaml">integrations:
+  openrouter:
+    # Declared on every document; empty (the default) leaves the field out.
+    datacenters:
+      - country_code: US     # ISO 3166-1 alpha-2, upper case
+        region: example-1    # optional
+</code></pre>
+<p>Request parameters in <code>onwards.rejected_params</code> are never declared, except
+where <code>onwards.model_allowed_params</code> allows them for the model.</p>
+<h2 id="account-scheduling-tolerations-and-provider-fallback"><a class="header" href="#account-scheduling-tolerations-and-provider-fallback">Account Scheduling: Tolerations and Provider Fallback</a></h2>
+<p>Two account settings influence scheduling, and they are deliberately separate.</p>
+<p><strong>Scheduling-toleration presets</strong> (<code>scheduling.toleration_presets</code>) let an
+operator pin an account to a named list of Kubernetes-style tolerations that is
+written to every inference request from that account at
+<code>nvext.routing_constraints.tolerations</code>, for realtime, flex and batch traffic
+alike. A backend that honours tolerations uses them to decide which capacity may
+serve the request. The wording is backend-agnostic. Pinning restricts where an
+account’s requests can be placed, and can make scheduling harder for accounts
+sharing the same capacity, depending on how the backend treats tolerations; pin
+as few accounts as possible and only when a customer requires it.</p>
+<pre><code class="language-yaml">scheduling:
+  toleration_presets:
+    # An empty list asks the backend to keep the account off any tainted
+    # capacity (e.g. overflow capacity).
+    - id: "no-overflow"
+      label: "No overflow capacity"
+      description: &gt;-
+        Never placed on capacity the backend marks with any taint, such as
+        overflow capacity; requests may be refused when dedicated capacity is
+        full.
+      tolerations: []
+    - id: "gpu-only"
+      label: "GPU only"
+      description: "Only serve this account on GPU capacity."
+      tolerations:
+        - key: "pool"
+          operator: Equal
+          value: "gpu"
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>id</code></td><td>string</td><td>Stable slug stored on the account (<code>users.toleration_preset</code>). Must be unique and non-empty; leading/trailing whitespace is rejected.</td></tr>
+<tr><td><code>label</code></td><td>string</td><td>Short human label for the dashboard control. Must be non-empty.</td></tr>
+<tr><td><code>description</code></td><td>string</td><td>One or two sentences of help text shown as the dashboard tooltip. Must be non-empty.</td></tr>
+<tr><td><code>tolerations</code></td><td>list</td><td>The request-field list (<code>{key, operator?, value?, effect?}</code>). <code>operator</code> defaults to <code>Equal</code> and then requires <code>value</code>; <code>Exists</code> forbids <code>value</code>; <code>effect</code> may be <code>NoSchedule</code> or <code>PreferNoSchedule</code>. May be empty; validated at config load.</td></tr>
+</tbody>
+</table>
+</div>
+<p>An <a href="./model-provisioning.html#account-limits">account file</a> can also set a
+preset for one model, or one class of a model, in place of the account’s own
+preset for those requests. The more specific setting wins: class, then model,
+then the account.</p>
+<p>The <code>GET /admin/api/v1/config</code> endpoint exposes the presets (id, label,
+description) so the dashboard can render the control. An account stores only the
+preset’s id; an id the config no longer defines is logged and the request path
+<strong>fails closed</strong> by applying the empty (most restrictive) list. A preset id that
+is not configured is rejected with a 400 on write. This setting is independent
+of <code>self_hosted_only</code>: it says nothing about which provider is chosen, only
+where the chosen backend may place an accepted request.</p>
+<p><strong><code>self_hosted_only</code></strong> (per account: <code>users.self_hosted_only</code>,
+<code>organizations.self_hosted_only</code>) is the gateway’s provider-fallback control.
+When on, onwards restricts the account’s requests to the composite’s
+self-hosted members — providers whose endpoint kind (<code>inference_endpoints.kind</code>)
+is not <code>external</code> — so a third-party provider is never eligible regardless of
+the attempt budget. It does not influence where the inference backend places an
+accepted request; that is the tolerations setting. The API field keeps its name;
+the dashboard labels it “No external-provider fallback (gateway)”.</p>
+<h2 id="observability"><a class="header" href="#observability">Observability</a></h2>
+<h3 id="metrics"><a class="header" href="#metrics">Metrics</a></h3>
+<pre><code class="language-yaml">enable_metrics: true
+</code></pre>
+<p>Exposes Prometheus metrics at <code>/internal/metrics</code>.</p>
+<p><code>dwctl_model_batch_inflight_limit</code> reports each virtual model’s <strong>effective</strong>
+global batch cap: its own positive <code>batch_capacity</code>, or the configured
+<code>limits.batch_inflight.default_capacity</code> when it has none. It reports even when
+<code>limits.batch_inflight.enforce</code> is off, and a model with no effective cap (the
+default turned off and no own value) reports <code>0</code>, so a zero does not by itself
+mean the cap is enforced — check the config switch.</p>
+<h3 id="request-logging"><a class="header" href="#request-logging">Request Logging</a></h3>
+<pre><code class="language-yaml">enable_request_logging: true
+</code></pre>
+<p>Logs all AI proxy requests and responses to PostgreSQL. Disable if you have sensitive data.</p>
+<h3 id="opentelemetry"><a class="header" href="#opentelemetry">OpenTelemetry</a></h3>
+<pre><code class="language-yaml">enable_otel_export: false
+</code></pre>
+<p>Exports traces via OTLP. Configure the exporter endpoint with standard OpenTelemetry environment variables (<code>OTEL_EXPORTER_OTLP_ENDPOINT</code>, etc.).</p>
+<p>Logs and traces are filtered separately. <code>RUST_LOG</code> controls the log output.
+<code>OTEL_TRACES_FILTER</code> (a dwctl variable, not an OpenTelemetry standard one)
+uses the same directive syntax and controls what the exporter sends; it
+defaults to <code>info</code>, which exports the request, routing and provider spans and
+their info-and-above events but not repository spans or debug lines. <code>RUST_LOG</code>
+applies first, so the exporter never sees more than the logs do. For example,
+<code>RUST_LOG=debug</code> with the default exporter filter gives verbose logs and
+compact traces; <code>OTEL_TRACES_FILTER=debug,sqlx=warn</code> additionally exports
+repository spans without sqlx’s per-query statement events.</p>
+<p>Exported spans omit the source location (<code>code.*</code>), thread and
+<code>busy_ns</code>/<code>idle_ns</code> attributes.</p>
+<p>When request analytics and tracing are enabled, the pair <code>http_analytics.trace_id</code>
+and <code>gateway_span_id</code> identifies the gateway span for a captured request. Follow
+its descendant <code>onwards.provider_attempt</code> spans to the downstream serving spans.
+The gateway span’s <code>doubleword.request_id</code> attribute holds the logical request
+UUID for reverse lookup in request records.</p>
+<h4 id="customer-attributes-on-spans"><a class="header" href="#customer-attributes-on-spans">Customer attributes on spans</a></h4>
+<p>Spans carry the account, model and error class so alerts and dashboards can be
+built from traces. Attribute names are a contract. <code>gen_ai.*</code>, <code>http.*</code> and
+<code>error.type</code> follow OpenTelemetry semantic conventions; the rest, including
+<code>doubleword.*</code>, <code>onwards.*</code>, <code>batch.*</code> and the unprefixed batch attributes,
+are our own.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Span</th><th>Attributes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>request</code> (root, AI requests)</td><td><code>doubleword.account_id</code>, <code>doubleword.account_name</code>, <code>doubleword.api_key_id</code>, <code>doubleword.key_purpose</code>, <code>gen_ai.request.model</code>, <code>doubleword.traffic</code> (<code>batch</code> for a batch key, otherwise <code>realtime</code>), <code>doubleword.batch.completion_window</code> (batch only), <code>http.response.status_code</code>, and for 4xx/5xx <code>error.type</code>, plus <code>doubleword.error.source</code> (<code>gateway</code> or <code>provider</code>) and <code>doubleword.rejection.code</code> (gateway errors) when onwards or a dwctl inference layer produced or relayed the error</td></tr>
+<tr><td><code>onwards.request</code></td><td><code>onwards.account</code>, <code>onwards.account_name</code>, <code>onwards.api_key_id</code>, <code>onwards.key_purpose</code>, <code>gen_ai.request.model</code>, <code>http.response.status_code</code>, and for gateway rejections <code>error.type</code> (the rejection code), <code>onwards.rejection.param</code> (when the error names one) and <code>onwards.rejection.reason</code> (for <code>schema_mismatch</code>). Strict mode refuses body errors before this span exists, so their attributes are on the enclosing gateway request span</td></tr>
+<tr><td><code>fusillade.process_request</code></td><td><code>doubleword.account_id</code>, <code>completion_window</code>, <code>custom_id</code> (first 128 characters), <code>model</code>, <code>outcome</code></td></tr>
+<tr><td><code>fusillade.batch_finalized</code></td><td><code>batch_id</code>, <code>doubleword.account_id</code>, <code>doubleword.account_name</code>, <code>gen_ai.request.model</code> (every model the batch used, joined with <code>, </code>, for display), <code>batch.models</code> (the same models as a string array, for filtering), <code>completion_window</code>, <code>batch.total_requests</code>, <code>batch.completed_requests</code>, <code>batch.failed_requests</code>, <code>batch.canceled_requests</code>, <code>batch.outcome</code> (<code>completed</code>, <code>partially_completed</code> or <code>failed</code>), <code>batch.sample_error</code> (failed batches: <code>http_&lt;status&gt;</code>, the failure type such as <code>timeout</code>, <code>canceled</code> when every request was cancelled, or <code>unknown</code> when the failure cannot be classified), <code>batch.finalized_at</code> (when the batch finished)</td></tr>
+</tbody>
+</table>
+</div>
+<p>The account, key and traffic attributes are recorded once the key is
+recognised, whether the request succeeds or onwards, a dwctl inference layer or
+the provider refuses it, so a request with an unknown key has none. On request
+spans, <code>gen_ai.request.model</code> is only ever a configured model alias, never
+arbitrary client input. <code>doubleword.account_name</code> is the account’s display
+name, falling back to its username when it has none or it is blank, and cut to
+128 characters.
+<code>fusillade.batch_finalized</code> is a root span emitted once per batch by the batch
+notification poller when it claims the finished batch, so it appears whether
+or not email or webhooks are configured, as long as the poller runs. The span
+starts when the batch is claimed; <code>batch.finalized_at</code> records when the batch
+itself finished. Batches cancelled as a whole are not claimed and emit no span.
+Cancelled requests count against the outcome like failed ones: a batch none of
+whose requests completed is <code>failed</code>. Filter on one model with
+<code>{ span.batch.models = "&lt;alias&gt;" }</code>, which matches any element of the array.</p>
+<p>Trace context must be propagated on every required forwarding hop. Propagation
+does not itself enable span export: correlation also depends on the connecting
+spans being sampled, exported, and retained. Stored IDs can therefore refer to
+unavailable spans, and older analytics records may have no gateway span ID.</p>
+<h3 id="log-format"><a class="header" href="#log-format">Log Format</a></h3>
+<pre><code class="language-yaml">log_format: compact
+</code></pre>
+<p><code>compact</code> writes human-readable text for each event; a multi-line message or
+error spans several lines. <code>json</code> writes one JSON object per event, for log
+aggregators: <code>timestamp</code>, <code>level</code>, <code>message</code> and <code>target</code>, the event’s own
+fields at the top level, the innermost span under <code>span</code> and every enclosing
+span, root first, under <code>spans</code>. A multi-line error stays on one line. In
+<code>json</code> mode panics are written to stderr in the same shape, with <code>target</code> set
+to <code>panic</code> and a message that starts like Rust’s default panic output
+(<code>thread '…' panicked at …</code>). They include the spans the panic happened in
+when there are any; a panic outside every span, or inside the logging
+subscriber itself, has none. The
+error <code>dwctl</code> exits with, including a configuration that fails to load, is
+logged once as <code>dwctl exited with an error</code>.</p>
+<p>Every JSON line logged while handling a request carries <code>x_request_id</code> at the
+top level: the ID dwctl mints, returns in the <code>X-Request-ID</code> header and
+forwards to providers. Other IDs are added at the top level once they are
+known: <code>edge_request_id</code> when the request arrived with its own
+<code>X-Request-ID</code> (for example from an ingress), <code>trace_id</code> when the request
+has a trace context, and <code>provider_request_id</code> on lines logged after the
+provider’s response returned its own <code>X-Request-ID</code>. Analytics logs written
+after the response carry <code>x_request_id</code> too. Find every line of a request, in dwctl and in any
+provider that logs <code>x_request_id</code> the same way, with one query:</p>
+<pre><code class="language-logql">{namespace=~"&lt;namespaces&gt;"} |= "&lt;id&gt;" | json | x_request_id="&lt;id&gt;"
+</code></pre>
+<p>Queries and alerts that match text in compact lines need updating when you
+switch, since the same event reads differently in each format.</p>
+<h2 id="sample-files"><a class="header" href="#sample-files">Sample Files</a></h2>
+<p>Generate sample JSONL files for new users:</p>
+<pre><code class="language-yaml">sample_files:
+  enabled: true
+  requests_per_file: 2000
+</code></pre>
+<h2 id="validation"><a class="header" href="#validation">Validation</a></h2>
+<p>The system validates configuration on startup and fails if:</p>
+<ul>
+<li>Native auth is enabled but <code>secret_key</code> is missing</li>
+<li>No authentication method is enabled</li>
+<li><code>jwt_expiry</code> is outside 5min-30day range</li>
+<li>CORS uses wildcard origin with credentials enabled</li>
+<li>Database URL is invalid or unreachable</li>
+</ul>
+<p>Run validation without starting the server:</p>
+<pre><code class="language-bash">dwctl --config config.yaml --validate
+</code></pre>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../how-to/feature-flags.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../reference/batch-sla-metrics.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../how-to/feature-flags.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../reference/batch-sla-metrics.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../mark-09e88c2c.min.js"></script>
+        <script src="../searcher-09f2665d.js"></script>
+
+        <script src="../clipboard-1626706a.min.js"></script>
+        <script src="../highlight-abc7f01d.js"></script>
+        <script src="../book-c22b7243.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../sidebar-links-ff31bfdb.js"></script>
+
+
+
+    </div>
+    </body>
+</html>
