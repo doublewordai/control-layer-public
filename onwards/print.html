@@ -1,0 +1,2349 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Onwards</title>
+        <meta name="robots" content="noindex">
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="Documentation for the Onwards AI Gateway">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-0392ca55.css">
+        <link rel="stylesheet" href="css/chrome-fc474251.css">
+        <link rel="stylesheet" href="css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-330314c0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-8a580ccc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Onwards</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/doublewordai/control-layer-public" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="onwards"><a class="header" href="#onwards">Onwards</a></h1>
+<p><a href="https://github.com/doublewordai/control-layer-public/tree/main/onwards"><img src="https://img.shields.io/badge/GitHub-doublewordai%2Fcontrol--layer--public-blue" alt="GitHub"></a></p>
+<p>A Rust-based AI Gateway that provides a unified interface for routing requests to OpenAI-compatible targets. The goal is to be as “transparent” as possible.</p>
+<h2 id="features"><a class="header" href="#features">Features</a></h2>
+<ul>
+<li><strong>Unified routing</strong> to any OpenAI-compatible provider</li>
+<li><strong>Hot-reloading</strong> configuration with automatic file watching</li>
+<li><strong>Authentication</strong> with global and per-target API keys</li>
+<li><strong>Rate limiting</strong> per-target and per-API-key with token bucket algorithm</li>
+<li><strong>Concurrency limiting</strong> per-target and per-API-key</li>
+<li><strong>Load balancing</strong> with weighted random and priority strategies</li>
+<li><strong>Automatic failover</strong> across multiple providers</li>
+<li><strong>Strict mode</strong> for request validation, response sanitization, and error standardization</li>
+<li><strong>Response sanitization</strong> for OpenAI schema compliance</li>
+<li><strong>Prometheus metrics</strong> for monitoring</li>
+<li><strong>Custom response headers</strong> for pricing and metadata</li>
+<li><strong>Upstream auth customization</strong> for non-standard providers</li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="quickstart"><a class="header" href="#quickstart">Quickstart</a></h1>
+<h2 id="create-a-configuration-file"><a class="header" href="#create-a-configuration-file">Create a configuration file</a></h2>
+<p>Create a <code>config.json</code> file with your target configurations:</p>
+<pre><code class="language-json">{
+  "targets": {
+    "gpt-4": {
+      "url": "https://api.openai.com",
+      "onwards_key": "sk-your-openai-key",
+      "onwards_model": "gpt-4"
+    },
+    "claude-3": {
+      "url": "https://api.anthropic.com",
+      "onwards_key": "sk-ant-your-anthropic-key"
+    },
+    "local-model": {
+      "url": "http://localhost:8080"
+    }
+  }
+}
+</code></pre>
+<h2 id="start-the-gateway"><a class="header" href="#start-the-gateway">Start the gateway</a></h2>
+<pre><code class="language-bash">cargo run -- -f config.json
+</code></pre>
+<p>Modifying the file will automatically and atomically reload the configuration. To disable this, set the <code>--watch</code> flag to false.</p>
+<h2 id="send-a-request"><a class="header" href="#send-a-request">Send a request</a></h2>
+<pre><code class="language-bash">curl -X POST http://localhost:3000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-4",
+    "messages": [{"role": "user", "content": "Hello!"}]
+  }'
+</code></pre>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="configuration"><a class="header" href="#configuration">Configuration</a></h1>
+<p>Onwards is configured through a JSON file. Each key in the <code>targets</code> object defines a model alias that clients can request.</p>
+<h2 id="global-options"><a class="header" href="#global-options">Global options</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>Type</th><th>Required</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>strict_mode</code></td><td>bool</td><td>No</td><td>Enable strict mode globally for all targets (see <a href="#strict-mode">Strict Mode</a>). Default: false</td></tr>
+<tr><td><code>auth</code></td><td>object</td><td>No</td><td>Global authentication configuration (see <a href="#authentication">Authentication</a>)</td></tr>
+<tr><td><code>targets</code></td><td>object</td><td>Yes</td><td>Map of model aliases to target configurations</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="target-options"><a class="header" href="#target-options">Target options</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>Type</th><th>Required</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>url</code></td><td>string</td><td>Yes</td><td>Base URL of the AI provider</td></tr>
+<tr><td><code>onwards_key</code></td><td>string</td><td>No</td><td>API key to include in requests to the target</td></tr>
+<tr><td><code>onwards_model</code></td><td>string</td><td>No</td><td>Model name to use when forwarding requests</td></tr>
+<tr><td><code>keys</code></td><td>string[]</td><td>No</td><td>API keys required for authentication to this target</td></tr>
+<tr><td><code>rate_limit</code></td><td>object</td><td>No</td><td>Per-target rate limiting (see <a href="#rate-limiting">Rate Limiting</a>)</td></tr>
+<tr><td><code>concurrency_limit</code></td><td>object</td><td>No</td><td>Per-target concurrency limiting (see <a href="#concurrency-limiting">Concurrency Limiting</a>)</td></tr>
+<tr><td><code>upstream_auth_header_name</code></td><td>string</td><td>No</td><td>Custom header name for upstream auth (default: <code>Authorization</code>)</td></tr>
+<tr><td><code>upstream_auth_header_prefix</code></td><td>string</td><td>No</td><td>Custom prefix for upstream auth header value (default: <code>Bearer </code>)</td></tr>
+<tr><td><code>response_headers</code></td><td>object</td><td>No</td><td>Key-value pairs to add or override in the response headers</td></tr>
+<tr><td><code>sanitize_response</code></td><td>bool</td><td>No</td><td>Enforce strict OpenAI schema compliance for responses only (see <a href="#response-sanitization">Sanitization</a>)</td></tr>
+<tr><td><code>propagate_trace_context</code></td><td>optional bool</td><td>No</td><td>Inject W3C <code>traceparent</code> / <code>tracestate</code> headers on outbound requests; omit to inherit from the resolved <code>trusted</code> value. <strong>Provider-scoped:</strong> valid on a single-provider target and on each entry of a pool’s <code>providers</code> array — <em>not</em> as a top-level key on a pool that uses <code>providers</code>. See <a href="#trace-context-propagation">Trace context propagation</a>.</td></tr>
+<tr><td><code>reasoning_translation</code></td><td>object</td><td>No</td><td>Translate canonical OpenAI reasoning efforts into this provider’s request shape. Provider-scoped in load-balanced pools.</td></tr>
+<tr><td><code>strategy</code></td><td>string</td><td>No</td><td>Load balancing strategy: <code>weighted_random</code> or <code>priority</code></td></tr>
+<tr><td><code>fallback</code></td><td>object</td><td>No</td><td>Retry configuration (see <a href="#load-balancing">Load Balancing</a>)</td></tr>
+<tr><td><code>providers</code></td><td>array</td><td>No</td><td>Array of provider configurations for load balancing</td></tr>
+<tr><td><code>class_route_of</code></td><td>string</td><td>No</td><td>Marks this target as a serving-class route of the named model (<code>&lt;model&gt;:&lt;class&gt;</code>). Routing is unchanged; metrics label it as <code>model=&lt;model&gt;</code>, <code>serving_class=&lt;class&gt;</code>. Set by the config writer.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="reasoning-translation"><a class="header" href="#reasoning-translation">Reasoning translation</a></h2>
+<p>Clients use <code>reasoning_effort</code> on Chat Completions and <code>reasoning.effort</code> on Responses. The complete OpenAI-compatible effort set is <code>none</code>, <code>minimal</code>, <code>low</code>, <code>medium</code>, <code>high</code>, <code>xhigh</code>, and <code>max</code>.</p>
+<p>Each configured surface has a required <code>writes</code> array and a required <code>unsupported_efforts</code> array. Every write must map the same supported efforts. The mapped efforts and <code>unsupported_efforts</code> must be disjoint and together explicitly account for all seven values. This makes accepting, collapsing, or disabling an OpenAI effort a conscious provider configuration choice.</p>
+<p>For a model with native effort levels, preserve <code>reasoning_effort</code> and reject levels the model does not support:</p>
+<pre><code class="language-json">{
+  "targets": {
+    "gpt-oss": {
+      "url": "https://inference.example.com/v1",
+      "reasoning_translation": {
+        "chat_completions": {
+          "unsupported_efforts": ["none", "minimal", "xhigh", "max"],
+          "writes": [{
+            "target_path": "/reasoning_effort",
+            "values": {
+              "low": "low",
+              "medium": "medium",
+              "high": "high"
+            }
+          }]
+        }
+      }
+    }
+  }
+}
+</code></pre>
+<p>For vLLM or SGLang models controlled by an absolute reasoning budget, retain <code>reasoning_effort</code> to activate thinking and add <code>thinking_token_budget</code>:</p>
+<pre><code class="language-json">{
+  "chat_completions": {
+    "unsupported_efforts": [],
+    "writes": [
+      {
+        "target_path": "/reasoning_effort",
+        "values": {
+          "none": "none",
+          "minimal": "minimal",
+          "low": "low",
+          "medium": "medium",
+          "high": "high",
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "target_path": "/thinking_token_budget",
+        "values": {
+          "none": 0,
+          "minimal": 512,
+          "low": 1024,
+          "medium": 4096,
+          "high": 8192,
+          "xhigh": 12288,
+          "max": 16384
+        }
+      }
+    ]
+  }
+}
+</code></pre>
+<p>Budget values are model-specific and should be established through evaluation; the values above are illustrative, not defaults. Chat Completions requests using a budget mapping must set non-null <code>max_completion_tokens</code> (or legacy <code>max_tokens</code>) above the selected budget. Responses requests must set <code>max_output_tokens</code> above it. A missing limit returns <code>422</code>; an equal or smaller limit returns <code>400</code>. Budgets are never silently clipped.</p>
+<p>A chat template that takes its own effort, such as DeepSeek V4.1’s integer scale of 1 to 100, can be written to <code>chat_template_kwargs.reasoning_effort</code>, as a string or an integer from 1 to 100. Without a <code>/reasoning_effort</code> write, the client’s <code>reasoning_effort</code> is removed, so it can’t override the template’s (vLLM prefers a top-level effort):</p>
+<pre><code class="language-json">{
+  "chat_completions": {
+    "unsupported_efforts": [],
+    "writes": [
+      {
+        "target_path": "/chat_template_kwargs/thinking",
+        "values": {
+          "none": false, "minimal": true, "low": true, "medium": true,
+          "high": true, "xhigh": true, "max": true
+        }
+      },
+      {
+        "target_path": "/chat_template_kwargs/reasoning_effort",
+        "values": {
+          "none": 50, "minimal": 50, "low": 50, "medium": 62,
+          "high": 75, "xhigh": 100, "max": 100
+        }
+      }
+    ]
+  }
+}
+</code></pre>
+<p>Binary providers can deliberately collapse all enabled efforts to one boolean while still naming every mapping:</p>
+<pre><code class="language-json">{
+  "chat_completions": {
+    "unsupported_efforts": [],
+    "writes": [{
+      "target_path": "/thinking",
+      "values": {
+        "none": false,
+        "minimal": true,
+        "low": true,
+        "medium": true,
+        "high": true,
+        "xhigh": true,
+        "max": true
+      }
+    }]
+  }
+}
+</code></pre>
+<p>An omitted client effort injects nothing. If a requested effort is unsupported by any provider in a fallback pool, or its absolute budget is incompatible with the request limit, the request is rejected before an upstream attempt.</p>
+<p>Provider-native reasoning controls in client requests, including <code>thinking_token_budget</code>, are rejected. Legacy Completions does not support reasoning controls. Per-model capability discovery through <code>/v1/models</code> is intentionally left to the control layer.</p>
+<h2 id="rate-limit-object"><a class="header" href="#rate-limit-object">Rate limit object</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>requests_per_second</code></td><td>float</td><td>Number of requests allowed per second</td></tr>
+<tr><td><code>burst_size</code></td><td>integer</td><td>Maximum burst size of requests</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="concurrency-limit-object"><a class="header" href="#concurrency-limit-object">Concurrency limit object</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>max_concurrent_requests</code></td><td>integer</td><td>Maximum number of concurrent requests</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="auth-configuration"><a class="header" href="#auth-configuration">Auth configuration</a></h2>
+<p>The top-level <code>auth</code> object configures global authentication:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>global_keys</code></td><td>string[]</td><td>Keys that grant access to all authenticated targets</td></tr>
+<tr><td><code>key_definitions</code></td><td>object</td><td>Named key definitions with per-key rate/concurrency limits</td></tr>
+</tbody>
+</table>
+</div>
+<p>See <a href="#authentication">Authentication</a> for details.</p>
+<h2 id="minimal-example"><a class="header" href="#minimal-example">Minimal example</a></h2>
+<pre><code class="language-json">{
+  "targets": {
+    "gpt-4": {
+      "url": "https://api.openai.com",
+      "onwards_key": "sk-your-openai-key"
+    }
+  }
+}
+</code></pre>
+<h2 id="full-example"><a class="header" href="#full-example">Full example</a></h2>
+<pre><code class="language-json">{
+  "strict_mode": true,
+  "auth": {
+    "global_keys": ["global-api-key-1"],
+    "key_definitions": {
+      "premium_user": {
+        "key": "sk-premium-67890",
+        "rate_limit": {
+          "requests_per_second": 100,
+          "burst_size": 200
+        },
+        "concurrency_limit": {
+          "max_concurrent_requests": 10
+        }
+      }
+    }
+  },
+  "targets": {
+    "gpt-4": {
+      "url": "https://api.openai.com",
+      "onwards_key": "sk-your-openai-key",
+      "onwards_model": "gpt-4-turbo",
+      "keys": ["premium_user"],
+      "rate_limit": {
+        "requests_per_second": 50,
+        "burst_size": 100
+      },
+      "concurrency_limit": {
+        "max_concurrent_requests": 20
+      },
+      "response_headers": {
+        "Input-Price-Per-Token": "0.0001",
+        "Output-Price-Per-Token": "0.0002"
+      },
+      "sanitize_response": true
+    }
+  }
+}
+</code></pre>
+<h3 id="reasoning-controls-through-internal-gateways"><a class="header" href="#reasoning-controls-through-internal-gateways">Reasoning controls through internal gateways</a></h3>
+<p>Non-strict gateways forward provider-native reasoning fields such as
+<code>chat_template_kwargs.enable_thinking</code> unchanged. This permits an internal
+gateway to receive requests already translated by a public gateway. Strict
+mode rejects these fields in favor of canonical reasoning controls. Configured
+<code>reasoning_effort</code> translations still apply in either mode.</p>
+<h2 id="streaming-response-buffering"><a class="header" href="#streaming-response-buffering">Streaming response buffering</a></h2>
+<p>Onwards forwards complete SSE events before checking the unfinished remainder.
+A single network chunk can contain many complete events and is not subject to a
+64 KiB aggregate limit. The default limit on an unfinished event is 65,536 bytes;
+it is not a total response or token limit. Increase it for providers that emit
+large fragmented tool-call events. Zero permits no unfinished bytes.</p>
+<ul>
+<li>Standalone: <code>--sse-buffer-limit 1048576</code> or <code>ONWARDS_SSE_BUFFER_LIMIT=1048576</code>.</li>
+<li>Embedded library: <code>AppState::with_sse_buffer_limit(1048576)</code>.</li>
+<li>Control layer: <code>onwards.sse_buffer_limit: 1048576</code> in <code>config.yaml</code>, or
+<code>DWCTL_ONWARDS__SSE_BUFFER_LIMIT=1048576</code>.</li>
+</ul>
+<p>The limit applies wherever Onwards buffers SSE, including strict response
+sanitization, its leading-event inspection, and non-strict sanitization. Exceeding
+it produces a response-body error and drops the upstream stream, rather than
+reporting a clean end of stream. Once HTTP headers have been sent, this cannot
+change the HTTP status or transparently retry already forwarded output.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="command-line-options"><a class="header" href="#command-line-options">Command Line Options</a></h1>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>Description</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--targets &lt;file&gt;</code> / <code>-f &lt;file&gt;</code></td><td>Path to configuration file</td><td>Required</td></tr>
+<tr><td><code>--port &lt;port&gt;</code></td><td>Port to listen on</td><td><code>3000</code></td></tr>
+<tr><td><code>--watch</code></td><td>Enable configuration file watching for hot-reloading</td><td><code>true</code></td></tr>
+<tr><td><code>--metrics</code></td><td>Enable Prometheus metrics endpoint</td><td><code>true</code></td></tr>
+<tr><td><code>--metrics-port &lt;port&gt;</code></td><td>Port for metrics and <code>/healthz</code>, <code>/readyz</code></td><td><code>9090</code></td></tr>
+<tr><td><code>--metrics-prefix &lt;prefix&gt;</code></td><td>Prefix for metric names</td><td><code>onwards</code></td></tr>
+<tr><td><code>--shutdown-delay-secs &lt;seconds&gt;</code></td><td>Continue serving after readiness fails, before closing admission</td><td><code>5</code></td></tr>
+<tr><td><code>--shutdown-timeout-secs &lt;seconds&gt;</code></td><td>Deadline for draining accepted requests after closing admission; must be positive</td><td><code>300</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The shutdown settings also accept <code>ONWARDS_SHUTDOWN_DELAY_SECS</code> and
+<code>ONWARDS_SHUTDOWN_TIMEOUT_SECS</code>. See <a href="#graceful-shutdown">Graceful shutdown</a> for the
+signal sequence, health probes and Kubernetes termination budget.</p>
+<h2 id="examples"><a class="header" href="#examples">Examples</a></h2>
+<p>Start with defaults:</p>
+<pre><code class="language-bash">cargo run -- -f config.json
+</code></pre>
+<p>Custom port, metrics disabled:</p>
+<pre><code class="language-bash">cargo run -- -f config.json --port 8080 --metrics false
+</code></pre>
+<p>Custom metrics configuration:</p>
+<pre><code class="language-bash">cargo run -- -f config.json --metrics-port 9100 --metrics-prefix gateway
+</code></pre>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="graceful-shutdown"><a class="header" href="#graceful-shutdown">Graceful shutdown</a></h1>
+<p>The standalone <code>onwards</code> binary handles SIGTERM and SIGINT using Axum’s
+<code>with_graceful_shutdown</code>. Applications embedding the Onwards library still
+own their HTTP server and its shutdown policy.</p>
+<p>On receipt of a signal:</p>
+<ol>
+<li><code>/readyz</code> on the metrics port changes from HTTP 200 to HTTP 503.</li>
+<li>For <code>--shutdown-delay-secs</code> (default 5), requests continue to be served
+while load balancers observe the readiness change.</li>
+<li>Axum stops accepting new proxy connections, closes idle keep-alive
+connections, and waits for accepted requests and response bodies to finish.
+An SSE response keeps the process alive until its body ends, even though
+its headers were sent earlier.</li>
+<li>Metrics and <code>/healthz</code> remain available while the proxy drains. When the
+proxy finishes, the metrics server closes and tracing is flushed.</li>
+</ol>
+<p>If draining exceeds <code>--shutdown-timeout-secs</code> (default 300), the process
+logs the timeout and exits unsuccessfully. Remaining streams are cut off;
+this is a forced termination, not a successful drain. The metrics server
+has a separate five-second shutdown ceiling after the proxy stops.</p>
+<p>Use HTTP probes on the metrics port, not TCP probes on the proxy listener:</p>
+<pre><code class="language-yaml">terminationGracePeriodSeconds: 360
+containers:
+  - name: onwards
+    # Pin the release containing this feature, or its immutable image digest.
+    args:
+      - --targets
+      - /etc/onwards/targets.json
+      - --shutdown-delay-secs
+      - "5"
+      - --shutdown-timeout-secs
+      - "300"
+    readinessProbe:
+      httpGet:
+        path: /readyz
+        port: 9090
+      periodSeconds: 2
+      failureThreshold: 1
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: 9090
+</code></pre>
+<p>The pod’s termination budget must exceed the propagation delay, proxy drain,
+metrics shutdown and tracing flush. Set it using the request durations your
+service supports. The example allows 55 seconds beyond the default 305-second
+propagation-plus-drain budget. The propagation delay replaces a sleep-only
+<code>preStop</code> hook; adding such a hook would consume extra time before SIGTERM.
+The health routes reveal only process readiness/liveness, are unauthenticated,
+and should remain internal alongside metrics. Readiness does not test every
+configured upstream model.</p>
+<p>Do not apply a normal rolling update to old gateway versions that lack this
+behavior while they have active streams. Create a separate deployment and
+Service, move callers to its distinct hostname without restarting them,
+then verify the old gateways have no new requests and zero in-flight work
+before retiring them. Merely changing a Service selector does not move
+established connections. Validate client configuration propagation and retry
+behavior in a rehearsal before using this procedure in production.</p>
+<p>After all replicas support draining, use required pod anti-affinity on
+<code>kubernetes.io/hostname</code>, a suitable PodDisruptionBudget, and enough spare
+capacity for rolling updates. These controls and signal handling do not
+preserve TCP streams through an abrupt node failure.</p>
+<p>The Unix integration tests start the actual binary and a gated HTTP backend.
+They cover SSE completion across SIGTERM, a unary request still waiting for
+headers, deadline expiry with a stuck stream, and idle HTTP/1.1 keep-alive
+closure on SIGINT. They use synthetic traffic and do not terminate production
+pods. Run them with:</p>
+<pre><code class="language-bash">cargo test --package onwards --test graceful_shutdown
+</code></pre>
+<p>See <a href="https://docs.rs/axum/latest/axum/serve/struct.Serve.html#method.with_graceful_shutdown">Axum’s server API</a>
+and <a href="https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination">Kubernetes pod termination</a>.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="api-usage"><a class="header" href="#api-usage">API Usage</a></h1>
+<h2 id="list-available-models"><a class="header" href="#list-available-models">List available models</a></h2>
+<p>Get a list of all configured targets in the OpenAI models format:</p>
+<pre><code class="language-bash">curl http://localhost:3000/v1/models
+</code></pre>
+<h2 id="sending-requests"><a class="header" href="#sending-requests">Sending requests</a></h2>
+<p>Send requests to the gateway using the standard OpenAI API format:</p>
+<pre><code class="language-bash">curl -X POST http://localhost:3000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-4",
+    "messages": [{"role": "user", "content": "Hello!"}]
+  }'
+</code></pre>
+<p>The <code>model</code> field determines which target receives the request.</p>
+<h2 id="model-override-header"><a class="header" href="#model-override-header">Model override header</a></h2>
+<p>Override the target using the <code>model-override</code> header. This routes the request to a different target regardless of the <code>model</code> field in the body:</p>
+<pre><code class="language-bash">curl -X POST http://localhost:3000/v1/chat/completions \
+  -H "model-override: claude-3" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-4",
+    "messages": [{"role": "user", "content": "Hello!"}]
+  }'
+</code></pre>
+<p>This is also used for routing requests without bodies – for example, to get the embeddings usage for your organization:</p>
+<pre><code class="language-bash">curl -X GET http://localhost:3000/v1/organization/usage/embeddings \
+  -H "model-override: claude-3"
+</code></pre>
+<h2 id="metrics"><a class="header" href="#metrics">Metrics</a></h2>
+<p>When the <code>--metrics</code> flag is enabled (the default), Prometheus metrics are exposed on a separate port:</p>
+<pre><code class="language-bash">curl http://localhost:9090/metrics
+</code></pre>
+<p>See <a href="#command-line-options">Command Line Options</a> for metrics configuration flags.</p>
+<h3 id="rejected-requests"><a class="header" href="#rejected-requests">Rejected requests</a></h3>
+<p>Every client error that onwards decides on itself, such as an unknown model, a failed reasoning check, a strict-mode schema error or a rate limit, increments <code>onwards_rejections_total{model, serving_class, status, code, traffic}</code>:</p>
+<ul>
+<li><code>code</code> is the error code returned to the client. Strict-mode body errors carry no code, so they are counted as:
+<ul>
+<li><code>invalid_json</code>: malformed JSON;</li>
+<li><code>schema_mismatch</code>: valid JSON that doesn’t match the schema;</li>
+<li><code>invalid_content_type</code>: a <code>/v1/responses</code> body not sent as JSON;</li>
+<li><code>invalid_body</code>: a <code>/v1/responses</code> body that couldn’t be read.</li>
+</ul>
+</li>
+<li><code>model</code> is the configured model the request names, without the serving-class suffix of a class route. It is empty when the request names no configured model.</li>
+<li><code>serving_class</code> is the class of a class route (a target whose pool sets <code>class_route_of</code>, named <code>model:&lt;class&gt;</code>), and <code>standard</code> otherwise. The per-request in-flight, limit, failure and first-token metrics carry the same pair, so a model aggregates across its classes or splits by class.</li>
+<li><code>traffic</code> is <code>dispatched</code> for requests carrying the first-token-timeout exempt header and <code>realtime</code> otherwise.</li>
+</ul>
+<p>Each rejection also sets these attributes on the current trace span, usually onwards’ <code>onwards.request</code> span. Strict mode refuses some requests before that span exists (body errors, payload too large, unsupported <code>/v1/completions</code> and Responses reasoning fields). Those attributes go on the enclosing span when onwards runs inside a gateway that opens one per request, such as dwctl; the standalone server opens none, so they are only counted there:</p>
+<ul>
+<li><code>error.type</code>: the same code as the metric;</li>
+<li><code>onwards.rejection.param</code>: the parameter the error names, if any. For <code>schema_mismatch</code> it is where the body stopped matching, such as <code>messages[].tool_calls[].function.arguments</code>: array positions are left out, and so is anything the request contained. The client’s error carries the same value in <code>param</code>;</li>
+<li><code>onwards.rejection.reason</code>: for <code>schema_mismatch</code>, how the body failed: <code>invalid_type</code>, <code>invalid_value</code>, <code>invalid_length</code>, <code>unknown_variant</code>, <code>unknown_field</code>, <code>missing_field</code>, <code>duplicate_field</code>, <code>no_matching_variant</code> or <code>other</code>;</li>
+<li><code>onwards.account</code> and <code>onwards.api_key_id</code>: from the labels of the key the request presented, when it has them;</li>
+<li><code>http.response.status_code</code>: on <code>onwards.request</code>.</li>
+</ul>
+<p>Request parameter values and request bodies are never recorded. A client error that reports an upstream’s response isn’t counted.</p>
+<p>A gateway that embeds onwards can count the requests its own layers refuse in the same series, with <code>onwards::rejections::RejectionContext::for_api_key</code>. dwctl records the refusals of its body limit, inference routing, protocol translation, prompt cache, continuation, request preparation, image normalisation and <code>/models</code> list there. A layer that only rewrites a refusal onwards made, such as dwctl’s error enrichment, doesn’t record it again.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="authentication"><a class="header" href="#authentication">Authentication</a></h1>
+<p>Onwards supports bearer token authentication to control access to your AI targets. You can configure authentication keys both globally and per-target.</p>
+<h2 id="global-authentication-keys"><a class="header" href="#global-authentication-keys">Global authentication keys</a></h2>
+<p>Global keys apply to all targets that have authentication enabled:</p>
+<pre><code class="language-json">{
+  "auth": {
+    "global_keys": ["global-api-key-1", "global-api-key-2"]
+  },
+  "targets": {
+    "gpt-4": {
+      "url": "https://api.openai.com",
+      "onwards_key": "sk-your-openai-key",
+      "keys": ["target-specific-key"]
+    }
+  }
+}
+</code></pre>
+<h2 id="per-target-authentication"><a class="header" href="#per-target-authentication">Per-target authentication</a></h2>
+<p>You can specify authentication keys for individual targets:</p>
+<pre><code class="language-json">{
+  "targets": {
+    "secure-gpt-4": {
+      "url": "https://api.openai.com",
+      "onwards_key": "sk-your-openai-key",
+      "keys": ["secure-key-1", "secure-key-2"]
+    },
+    "open-local": {
+      "url": "http://localhost:8080"
+    }
+  }
+}
+</code></pre>
+<p>In this example:</p>
+<ul>
+<li><code>secure-gpt-4</code> requires a valid bearer token from the <code>keys</code> array</li>
+<li><code>open-local</code> has no authentication requirements</li>
+</ul>
+<p>If both global and local keys are supplied, either global or local keys will be valid for accessing models with local keys.</p>
+<h2 id="how-authentication-works"><a class="header" href="#how-authentication-works">How authentication works</a></h2>
+<p>When a target has <code>keys</code> configured, requests must include a valid <code>Authorization: Bearer &lt;token&gt;</code> header where <code>&lt;token&gt;</code> matches one of the configured keys. If global keys are configured, they are automatically added to each target’s key set.</p>
+<p>Onwards keeps only the SHA-256 hash of each configured key in memory: keys are hashed when the config is loaded, and each request’s bearer token is hashed once and compared against those hashes in constant time. Any key in <code>keys</code>, <code>global_keys</code> or <code>key_definitions</code> may also be written already hashed, as <code>sha256:</code> followed by the 64 lowercase hex digits of the key’s SHA-256 hash, so a config file need not contain the plaintext key.</p>
+<p><strong>Successful authenticated request:</strong></p>
+<pre><code class="language-bash">curl -X POST http://localhost:3000/v1/chat/completions \
+  -H "Authorization: Bearer secure-key-1" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "secure-gpt-4",
+    "messages": [{"role": "user", "content": "Hello!"}]
+  }'
+</code></pre>
+<p><strong>Failed authentication (invalid key):</strong></p>
+<pre><code class="language-bash">curl -X POST http://localhost:3000/v1/chat/completions \
+  -H "Authorization: Bearer wrong-key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "secure-gpt-4",
+    "messages": [{"role": "user", "content": "Hello!"}]
+  }'
+# Returns: 401 Unauthorized
+</code></pre>
+<p><strong>Failed authentication (missing header):</strong></p>
+<pre><code class="language-bash">curl -X POST http://localhost:3000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "secure-gpt-4",
+    "messages": [{"role": "user", "content": "Hello!"}]
+  }'
+# Returns: 401 Unauthorized
+</code></pre>
+<p><strong>No authentication required:</strong></p>
+<pre><code class="language-bash">curl -X POST http://localhost:3000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "open-local",
+    "messages": [{"role": "user", "content": "Hello!"}]
+  }'
+# Success - no authentication required for this target
+</code></pre>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="upstream-authentication"><a class="header" href="#upstream-authentication">Upstream Authentication</a></h1>
+<p>By default, Onwards sends upstream API keys using the standard <code>Authorization: Bearer &lt;key&gt;</code> header format. Some AI providers use different authentication header formats. You can customize both the header name and prefix per target.</p>
+<h2 id="custom-header-name"><a class="header" href="#custom-header-name">Custom header name</a></h2>
+<p>Some providers use custom header names for authentication:</p>
+<pre><code class="language-json">{
+  "targets": {
+    "custom-api": {
+      "url": "https://api.custom-provider.com",
+      "onwards_key": "your-api-key-123",
+      "upstream_auth_header_name": "X-API-Key"
+    }
+  }
+}
+</code></pre>
+<p>This sends: <code>X-API-Key: Bearer your-api-key-123</code></p>
+<h2 id="custom-header-prefix"><a class="header" href="#custom-header-prefix">Custom header prefix</a></h2>
+<p>Some providers use different prefixes or no prefix at all:</p>
+<pre><code class="language-json">{
+  "targets": {
+    "api-with-prefix": {
+      "url": "https://api.provider1.com",
+      "onwards_key": "token-xyz",
+      "upstream_auth_header_prefix": "ApiKey "
+    },
+    "api-without-prefix": {
+      "url": "https://api.provider2.com",
+      "onwards_key": "plain-key-456",
+      "upstream_auth_header_prefix": ""
+    }
+  }
+}
+</code></pre>
+<p>This sends:</p>
+<ul>
+<li>To provider1: <code>Authorization: ApiKey token-xyz</code></li>
+<li>To provider2: <code>Authorization: plain-key-456</code></li>
+</ul>
+<h2 id="combining-custom-name-and-prefix"><a class="header" href="#combining-custom-name-and-prefix">Combining custom name and prefix</a></h2>
+<p>You can customize both the header name and prefix:</p>
+<pre><code class="language-json">{
+  "targets": {
+    "fully-custom": {
+      "url": "https://api.custom.com",
+      "onwards_key": "secret-key",
+      "upstream_auth_header_name": "X-Custom-Auth",
+      "upstream_auth_header_prefix": "Token "
+    }
+  }
+}
+</code></pre>
+<p>This sends: <code>X-Custom-Auth: Token secret-key</code></p>
+<h2 id="default-behavior"><a class="header" href="#default-behavior">Default behavior</a></h2>
+<p>If these options are not specified, Onwards uses the standard OpenAI-compatible format:</p>
+<pre><code class="language-json">{
+  "targets": {
+    "standard-api": {
+      "url": "https://api.openai.com",
+      "onwards_key": "sk-openai-key"
+    }
+  }
+}
+</code></pre>
+<p>This sends: <code>Authorization: Bearer sk-openai-key</code></p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="rate-limiting"><a class="header" href="#rate-limiting">Rate Limiting</a></h1>
+<p>Onwards supports rate limiting using a token bucket algorithm. You can configure limits per-target and per-API-key.</p>
+<h2 id="per-target-rate-limiting"><a class="header" href="#per-target-rate-limiting">Per-target rate limiting</a></h2>
+<p>Add rate limiting to any target in your <code>config.json</code>:</p>
+<pre><code class="language-json">{
+  "targets": {
+    "rate-limited-model": {
+      "url": "https://api.provider.com",
+      "onwards_key": "your-api-key",
+      "rate_limit": {
+        "requests_per_second": 5.0,
+        "burst_size": 10
+      }
+    }
+  }
+}
+</code></pre>
+<h3 id="how-it-works"><a class="header" href="#how-it-works">How it works</a></h3>
+<p>Each target gets its own token bucket. Tokens are refilled at a rate determined by <code>requests_per_second</code>. The maximum number of tokens in the bucket is determined by <code>burst_size</code>. When the bucket is empty, requests to that target are rejected with a <code>429 Too Many Requests</code> response.</p>
+<h3 id="examples-1"><a class="header" href="#examples-1">Examples</a></h3>
+<pre><code class="language-json">// Allow 1 request per second with burst of 5
+"rate_limit": {
+  "requests_per_second": 1.0,
+  "burst_size": 5
+}
+
+// Allow 100 requests per second with burst of 200
+"rate_limit": {
+  "requests_per_second": 100.0,
+  "burst_size": 200
+}
+</code></pre>
+<p>Rate limiting is optional – targets without <code>rate_limit</code> configuration have no rate limiting applied.</p>
+<h2 id="per-api-key-rate-limiting"><a class="header" href="#per-api-key-rate-limiting">Per-API-key rate limiting</a></h2>
+<p>In addition to per-target rate limiting, Onwards supports individual rate limits for different API keys. This allows you to provide different service tiers – for example, basic users might have lower limits while premium users get higher limits.</p>
+<h3 id="configuration-1"><a class="header" href="#configuration-1">Configuration</a></h3>
+<p>Per-key rate limiting uses a <code>key_definitions</code> section in the auth configuration:</p>
+<pre><code class="language-json">{
+  "auth": {
+    "global_keys": ["fallback-key"],
+    "key_definitions": {
+      "basic_user": {
+        "key": "sk-user-12345",
+        "rate_limit": {
+          "requests_per_second": 10,
+          "burst_size": 20
+        }
+      },
+      "premium_user": {
+        "key": "sk-premium-67890",
+        "rate_limit": {
+          "requests_per_second": 100,
+          "burst_size": 200
+        }
+      },
+      "enterprise_user": {
+        "key": "sk-enterprise-abcdef",
+        "rate_limit": {
+          "requests_per_second": 500,
+          "burst_size": 1000
+        }
+      }
+    }
+  },
+  "targets": {
+    "gpt-4": {
+      "url": "https://api.openai.com",
+      "onwards_key": "sk-your-openai-key",
+      "keys": ["basic_user", "premium_user", "enterprise_user", "fallback-key"]
+    }
+  }
+}
+</code></pre>
+<h3 id="priority-order"><a class="header" href="#priority-order">Priority order</a></h3>
+<p>Rate limits are checked in this order:</p>
+<ol>
+<li><strong>Per-key rate limits</strong> (if the API key has limits configured)</li>
+<li><strong>Per-target rate limits</strong> (if the target has limits configured)</li>
+</ol>
+<p>If either limit is exceeded, the request returns <code>429 Too Many Requests</code>.</p>
+<h3 id="usage-examples"><a class="header" href="#usage-examples">Usage examples</a></h3>
+<p><strong>Basic user request (10/sec limit):</strong></p>
+<pre><code class="language-bash">curl -X POST http://localhost:3000/v1/chat/completions \
+  -H "Authorization: Bearer sk-user-12345" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "gpt-4", "messages": [{"role": "user", "content": "Hello!"}]}'
+</code></pre>
+<p><strong>Premium user request (100/sec limit):</strong></p>
+<pre><code class="language-bash">curl -X POST http://localhost:3000/v1/chat/completions \
+  -H "Authorization: Bearer sk-premium-67890" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "gpt-4", "messages": [{"role": "user", "content": "Hello!"}]}'
+</code></pre>
+<p><strong>Legacy key (no per-key limits, only target limits apply):</strong></p>
+<pre><code class="language-bash">curl -X POST http://localhost:3000/v1/chat/completions \
+  -H "Authorization: Bearer fallback-key" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "gpt-4", "messages": [{"role": "user", "content": "Hello!"}]}'
+</code></pre>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="concurrency-limiting"><a class="header" href="#concurrency-limiting">Concurrency Limiting</a></h1>
+<p>In addition to <a href="#rate-limiting">rate limiting</a> (which controls <em>how fast</em> requests are made), concurrency limiting controls <em>how many</em> requests are processed simultaneously. This is useful for managing resource usage and preventing overload.</p>
+<h2 id="per-target-concurrency-limiting"><a class="header" href="#per-target-concurrency-limiting">Per-target concurrency limiting</a></h2>
+<p>Limit the number of concurrent requests to a specific target:</p>
+<pre><code class="language-json">{
+  "targets": {
+    "resource-limited-model": {
+      "url": "https://api.provider.com",
+      "onwards_key": "your-api-key",
+      "concurrency_limit": {
+        "max_concurrent_requests": 5
+      }
+    }
+  }
+}
+</code></pre>
+<p>With this configuration, only 5 requests will be processed concurrently for this target. Additional requests will receive a <code>429 Too Many Requests</code> response until an in-flight request completes.</p>
+<h2 id="per-api-key-concurrency-limiting"><a class="header" href="#per-api-key-concurrency-limiting">Per-API-key concurrency limiting</a></h2>
+<p>You can set different concurrency limits for different API keys:</p>
+<pre><code class="language-json">{
+  "auth": {
+    "key_definitions": {
+      "basic_user": {
+        "key": "sk-user-12345",
+        "concurrency_limit": {
+          "max_concurrent_requests": 2
+        }
+      },
+      "premium_user": {
+        "key": "sk-premium-67890",
+        "concurrency_limit": {
+          "max_concurrent_requests": 10
+        },
+        "rate_limit": {
+          "requests_per_second": 100,
+          "burst_size": 200
+        }
+      }
+    }
+  },
+  "targets": {
+    "gpt-4": {
+      "url": "https://api.openai.com",
+      "onwards_key": "sk-your-openai-key"
+    }
+  }
+}
+</code></pre>
+<h2 id="per-account-in-flight-limits"><a class="header" href="#per-account-in-flight-limits">Per-account in-flight limits</a></h2>
+<p>A pool can cap how many realtime requests each account has in flight on its
+alias. A key’s account is its <code>account</code> label, so every key of an account shares
+one count. <code>inflight_limit</code> is the default and <code>account_inflight_limits</code>
+overrides it for named accounts:</p>
+<pre><code class="language-json">{
+  "auth": {
+    "global_keys": [],
+    "key_definitions": {
+      "acme_backend": { "key": "sk-acme-1", "labels": { "account": "acme" } },
+      "acme_batch": { "key": "sk-acme-2", "labels": { "account": "acme" } }
+    }
+  },
+  "targets": {
+    "gpt-4": {
+      "inflight_limit": 20,
+      "account_inflight_limits": { "acme": 200 },
+      "providers": [{ "url": "https://api.openai.com", "onwards_key": "sk-your-openai-key" }]
+    }
+  }
+}
+</code></pre>
+<p>The slot is taken after routing rules and counts against the alias the request
+named, even when a rule redirects it to another alias, so the named alias’s
+limits apply. It is held across failover attempts and released when the
+response body finishes or the client disconnects. A request
+over the limit receives <code>429</code> with code <code>inflight_limit_exceeded</code> and a
+<code>Retry-After: 1</code> header. The limits belong to the alias as a whole: they are
+read from its default pool, whichever request-class pool serves the request.
+Requests carrying the header set with
+<code>AppState::with_first_token_timeout_exempt_header</code> (dispatched batch and async
+work) and requests from keys with no <code>account</code> label are not counted, and the
+plugged-in limiter can admit others without counting them. Counts are per
+process by default; <code>AppState::with_inflight_limiter</code> plugs in a shared
+counter so several instances enforce one limit.</p>
+<p>Every request checked against the limit is counted in
+<code>onwards_inflight_limit_checks_total{model, serving_class, account, account_name}</code> and every
+refusal in <code>onwards_inflight_limit_refusals_total{model, serving_class, account, account_name}</code>,
+so the share of an account’s realtime requests refused on an alias is the ratio
+of the two. <code>onwards_inflight_account_limit{model, serving_class, account, account_name}</code> holds
+the limit the account was last checked against: its own from
+<code>account_inflight_limits</code>, or the alias’s <code>inflight_limit</code>. <code>account_name</code> is the
+key’s <code>account_name</code> label, empty when the key has none, so a dashboard can show
+a readable name next to the account. A series appears with its first increment,
+in each process: the checks counter and the limit have one for each account and
+alias with realtime traffic on a limited alias, and the refusals counter one only
+for the accounts that have been refused. An account that was never refused has
+no refusal series, so the ratio is missing for it rather than zero.</p>
+<h2 id="batch-in-flight-cap"><a class="header" href="#batch-in-flight-cap">Batch in-flight cap</a></h2>
+<p>Realtime and batch are deliberately asymmetric. Realtime has no alias-wide total
+in-flight cap: only the per-account limits described above, which divide an
+alias’s capacity between tenants rather than capping the alias as a whole. A
+full downstream answers <code>529</code>, and realtime
+traffic is allowed to grow into whatever capacity exists, with the per-account
+limit stopping one tenant from taking it all. Batch instead gets a per-model
+cap, because batch must never crowd realtime out of a model and can always be
+processed later — a refused batch request is rescheduled, not lost.</p>
+<p>A pool can also cap how many <strong>batch</strong> (dispatched) requests are in flight on
+its alias. Unlike the per-account limit above, this is a single count for the
+alias rather than a per-tenant one. It is shared across every dispatcher and
+proxy instance only when a shared limiter is plugged in; with the default local
+limiter the count is per process (see below). It is configured with
+<code>batch_inflight_limit</code>:</p>
+<pre><code class="language-json">{
+  "targets": {
+    "gpt-4": {
+      "inflight_limit": 20,
+      "batch_inflight_limit": 8,
+      "providers": [{ "url": "https://api.openai.com", "onwards_key": "sk-your-openai-key" }]
+    }
+  }
+}
+</code></pre>
+<p>A batch request is one onwards classifies as dispatched: it carries the header
+set with <code>AppState::with_first_token_timeout_exempt_header</code>. Realtime requests
+are never counted against this cap, and batch requests are never counted
+against the per-account <code>inflight_limit</code>. The two counts are independent, so an
+alias can serve realtime traffic while its batch slots are full. <code>None</code> (or an
+absent field) means batch is uncapped. The control layer resolves this field for
+each virtual model before writing the onwards config: a positive
+<code>batch_capacity</code> is used, otherwise it falls back to
+<code>limits.batch_inflight.default_capacity</code> (default <code>200</code>), so an enforced
+deployment caps virtual models that never set a value unless that default is
+turned off.</p>
+<p>The cap is read from the alias’s default pool and counts against the alias the
+request named, even when a routing rule redirects it, so a redirected request
+still consumes a slot on the model it asked for. The slot is held across
+failover attempts for the life of the response body and released when the body
+finishes or the client disconnects.</p>
+<p>A request over the cap receives <code>529</code> (the shared overload status) with
+type <code>overloaded_error</code>, code <code>batch_capacity_exceeded</code>, and a
+<code>Retry-After: 1</code> header. It is deliberately not a <code>429</code>: the dispatcher treats
+<code>529</code> as a downstream overload and reduces its adaptive concurrency, whereas a
+<code>429</code> is a per-key rate limit and would not. A <code>batch_capacity_exceeded</code> <code>529</code>
+is admission control rather than a failed attempt, so the dispatcher
+reschedules it with normal backoff without spending a retry attempt; an
+ordinary <code>529</code> still spends one. The refusal is counted in
+<code>onwards_batch_inflight_refusals_total{model}</code>.</p>
+<p>Counts are per process by default. <code>AppState::with_batch_inflight_limiter</code>
+plugs in a shared counter (the control layer passes the same Redis-backed
+limiter used for realtime <code>inflight_limit</code>, under a reserved <code>__batch__</code> scope
+so the two key spaces never collide). Enforcement is switched with
+<code>AppState::with_batch_inflight_enforce</code>; when it is off, batch requests are
+never refused and the limiter is not consulted at all.</p>
+<p><code>batch_inflight_limit</code> is consumed only by an embedding process that both plugs
+in a limiter and turns enforcement on — the control layer does this when it
+resolves virtual models. The standalone <code>onwards</code> binary does not: it loads
+<code>batch_inflight_limit</code> from its config but never calls
+<code>AppState::with_batch_inflight_limiter</code> or <code>AppState::with_batch_inflight_enforce</code>,
+so enforcement stays off and the field has no effect there. To use the cap in a
+standalone process, call both builders on the constructed <code>AppState</code>.</p>
+<h2 id="combining-rate-limiting-and-concurrency-limiting"><a class="header" href="#combining-rate-limiting-and-concurrency-limiting">Combining rate limiting and concurrency limiting</a></h2>
+<p>You can use both rate limiting and concurrency limiting together:</p>
+<ul>
+<li><strong>Rate limiting</strong> controls how fast requests are made over time</li>
+<li><strong>Concurrency limiting</strong> controls how many requests are active at once</li>
+</ul>
+<pre><code class="language-json">{
+  "targets": {
+    "balanced-model": {
+      "url": "https://api.provider.com",
+      "onwards_key": "your-api-key",
+      "rate_limit": {
+        "requests_per_second": 10,
+        "burst_size": 20
+      },
+      "concurrency_limit": {
+        "max_concurrent_requests": 5
+      }
+    }
+  }
+}
+</code></pre>
+<h2 id="how-it-works-1"><a class="header" href="#how-it-works-1">How it works</a></h2>
+<p>Concurrency limits use a semaphore-based approach:</p>
+<ol>
+<li>When a request arrives, it tries to acquire a permit</li>
+<li>If a permit is available, the request proceeds (holding the permit)</li>
+<li>If no permits are available, the request is rejected with <code>429 Too Many Requests</code></li>
+<li>When the request completes, the permit is automatically released</li>
+</ol>
+<p>The error response distinguishes between rate limiting and concurrency limiting:</p>
+<ul>
+<li>Rate limit: <code>"code": "rate_limit"</code></li>
+<li>Concurrency limit: <code>"code": "concurrency_limit_exceeded"</code></li>
+</ul>
+<p>Both use HTTP 429 status code for consistency.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="response-headers"><a class="header" href="#response-headers">Response Headers</a></h1>
+<p>Onwards can include custom headers in the response for each target. These can override existing headers or add new ones.</p>
+<h2 id="configuration-2"><a class="header" href="#configuration-2">Configuration</a></h2>
+<pre><code class="language-json">{
+  "targets": {
+    "model-with-headers": {
+      "url": "https://api.provider.com",
+      "onwards_key": "your-api-key",
+      "response_headers": {
+        "X-Custom-Header": "custom-value",
+        "X-Provider": "my-gateway"
+      }
+    }
+  }
+}
+</code></pre>
+<h2 id="pricing-headers"><a class="header" href="#pricing-headers">Pricing headers</a></h2>
+<p>One use of this feature is to set pricing information. If you have a dynamic token price, when a user’s request is accepted the price is agreed and can be recorded in the HTTP headers:</p>
+<pre><code class="language-json">{
+  "targets": {
+    "priced-model": {
+      "url": "https://api.provider.com",
+      "onwards_key": "your-api-key",
+      "response_headers": {
+        "Input-Price-Per-Token": "0.0001",
+        "Output-Price-Per-Token": "0.0002"
+      }
+    }
+  }
+}
+</code></pre>
+<p>When using <a href="#load-balancing">load balancing</a>, response headers can be configured at both the pool level and provider level. Provider-level headers take precedence.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="strict-mode"><a class="header" href="#strict-mode">Strict Mode</a></h1>
+<p>Strict mode provides enhanced security and API compliance by using typed request/response handlers instead of the default wildcard passthrough router. This feature:</p>
+<ul>
+<li><strong>Validates all requests</strong> against OpenAI API schemas before forwarding</li>
+<li><strong>Sanitizes all responses</strong> by removing third-party provider metadata</li>
+<li><strong>Standardizes error messages</strong> to prevent information leakage</li>
+<li><strong>Ensures model field consistency</strong> between requests and responses</li>
+<li><strong>Supports streaming and non-streaming</strong> for all endpoints</li>
+</ul>
+<p>This is useful when you need guaranteed API compatibility, security hardening, or protection against third-party response variations.</p>
+<h2 id="enabling-strict-mode"><a class="header" href="#enabling-strict-mode">Enabling strict mode</a></h2>
+<p>Strict mode is a <strong>global configuration</strong> that applies to all targets in your gateway. Add <code>strict_mode: true</code> at the top level of your configuration (not inside individual targets).</p>
+<pre><code class="language-json">{
+  "strict_mode": true,
+  "targets": {
+    "gpt-4": {
+      "url": "https://api.openai.com",
+      "onwards_key": "sk-openai-key"
+    },
+    "claude": {
+      "url": "https://api.anthropic.com",
+      "onwards_key": "sk-ant-key"
+    }
+  }
+}
+</code></pre>
+<p>When enabled, all requests to all targets will use strict mode validation and sanitization.</p>
+<h2 id="how-it-works-2"><a class="header" href="#how-it-works-2">How it works</a></h2>
+<p>When <code>strict_mode: true</code> is enabled:</p>
+<ol>
+<li><strong>Request validation</strong>: Incoming requests are deserialized through OpenAI schemas. Invalid requests receive immediate <code>400 Bad Request</code> errors with clear messages.</li>
+<li><strong>Response sanitization</strong>: Third-party responses are deserialized (automatically dropping unknown fields). If deserialization fails, a standard error is returned - malformed responses are never passed through. The model field is rewritten to match the original request, then re-serialized as clean OpenAI responses with correct Content-Length headers.</li>
+<li><strong>Error standardization</strong>: Third-party errors are logged internally but never forwarded to clients. Clients receive standardized OpenAI-format errors based only on HTTP status codes.</li>
+<li><strong>Streaming support</strong>: SSE streams are parsed line-by-line to handle multi-line data events and strip comment lines, each chunk is sanitized, and re-emitted as clean events.</li>
+</ol>
+<h2 id="security-benefits"><a class="header" href="#security-benefits">Security benefits</a></h2>
+<p><strong>Prevents information leakage:</strong></p>
+<ul>
+<li>Third-party stack traces, database errors, and debug information are never exposed</li>
+<li>Error responses contain only standard HTTP status codes and generic messages</li>
+<li>No provider-specific metadata (trace IDs, internal IDs, costs) reaches clients</li>
+<li>Malformed provider responses fail closed with standard errors (never leaked)</li>
+<li>SSE comment lines stripped to prevent metadata leakage in streaming responses</li>
+</ul>
+<p><strong>Ensures consistency:</strong></p>
+<ul>
+<li>Responses always match OpenAI’s API format exactly</li>
+<li>The <code>model</code> field always reflects what the client requested, not what the provider returned</li>
+<li>Extra fields like <code>provider</code>, <code>cost</code>, <code>trace_id</code> are automatically dropped</li>
+</ul>
+<p><strong>Fast failure:</strong></p>
+<ul>
+<li>Invalid requests fail immediately with clear, actionable error messages</li>
+<li>No wasted upstream requests for malformed input</li>
+<li>Reduces debugging time for integration issues</li>
+</ul>
+<h2 id="error-standardization"><a class="header" href="#error-standardization">Error standardization</a></h2>
+<p>When strict mode is enabled, all error responses follow OpenAI’s error format exactly:</p>
+<pre><code class="language-json">{
+  "error": {
+    "message": "Invalid request",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": null
+  }
+}
+</code></pre>
+<p><strong>Status code mapping:</strong></p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>HTTP Status</th><th>Error Type</th><th>Message</th></tr>
+</thead>
+<tbody>
+<tr><td>400</td><td><code>invalid_request_error</code></td><td>Invalid request</td></tr>
+<tr><td>401</td><td><code>authentication_error</code></td><td>Authentication failed</td></tr>
+<tr><td>403</td><td><code>permission_error</code></td><td>Permission denied</td></tr>
+<tr><td>404</td><td><code>not_found_error</code></td><td>Not found</td></tr>
+<tr><td>429</td><td><code>rate_limit_error</code></td><td>Rate limit exceeded</td></tr>
+<tr><td>500</td><td><code>api_error</code></td><td>Internal server error</td></tr>
+<tr><td>502</td><td><code>api_error</code></td><td>Bad gateway</td></tr>
+<tr><td>503</td><td><code>api_error</code></td><td>Service unavailable</td></tr>
+</tbody>
+</table>
+</div>
+<p>For <strong>untrusted</strong> upstreams, account-class status codes are remapped <em>before</em> this table is applied — see <a href="#account-class-status-code-masking">Account-class status code masking</a>.</p>
+<p>Third-party error details are always logged server-side but never sent to clients.</p>
+<h2 id="account-class-status-code-masking"><a class="header" href="#account-class-status-code-masking">Account-class status code masking</a></h2>
+<p>Untrusted providers can return status codes that describe the <em>operator’s</em> relationship with the provider — not the <em>caller’s</em> relationship with onwards. Surfacing those would let callers probe the operator’s account state. Onwards rewrites:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Upstream status</th><th>Surfaced as</th><th>Rationale</th></tr>
+</thead>
+<tbody>
+<tr><td><code>401 Unauthorized</code></td><td><code>502 Bad Gateway</code></td><td>The caller’s auth is fine; ours isn’t — don’t expose that</td></tr>
+<tr><td><code>402 Payment Required</code></td><td><code>502 Bad Gateway</code></td><td>Provider billing state is internal</td></tr>
+<tr><td><code>403 Forbidden</code></td><td><code>502 Bad Gateway</code></td><td>Permission failures are operator-scoped</td></tr>
+<tr><td><code>451 Unavailable For Legal Reasons</code></td><td><code>502 Bad Gateway</code></td><td>Jurisdictional restrictions are operator-scoped</td></tr>
+<tr><td><code>408 Request Timeout</code></td><td><code>504 Gateway Timeout</code></td><td>Upstream timeouts are gateway timeouts from the caller’s view</td></tr>
+</tbody>
+</table>
+</div>
+<p>User-facing codes (<code>400</code>, <code>404</code>, <code>413</code>, <code>422</code>, <code>429</code>) pass through unchanged — they’re real signal about the caller’s request and downstream retry logic depends on seeing them.</p>
+<p>For untrusted providers, the embedded error’s <code>code</code> is read whether the provider encodes it as a number (<code>429</code>), a numeric string (<code>"429"</code>), or a named string — the rate-limit family (<code>rate_limit</code>, <code>rate_limit_error</code>, <code>rate_limit_exceeded</code>) maps to <code>429</code> so retry semantics survive, and unrecognized names fall back to <code>500</code>. The resulting code is then masked per the table above.</p>
+<p>Masking is applied to both non-streaming error responses (where the upstream status is the outer HTTP status) and to embedded <code>error.code</code> values in SSE streams (so a downstream reassembler that reclassifies on the embedded code surfaces the masked code as the HTTP status). Trusted targets bypass masking entirely.</p>
+<h2 id="errors-embedded-in-2xx-sse-streams"><a class="header" href="#errors-embedded-in-2xx-sse-streams">Errors embedded in 2xx SSE streams</a></h2>
+<p>Some providers return <code>HTTP 200 OK</code> and start an SSE stream even when the <em>upstream</em> of the upstream has failed. The failure surfaces as a chunk with shape:</p>
+<pre><code class="language-text">data: {"id":"...","object":"chat.completion.chunk","choices":[],"error":{"code":429,"message":"..."}}
+</code></pre>
+<p>The naive strict deserializer would parse this as a valid (empty) chunk and silently drop the <code>error</code> field, leaving a downstream stream reassembler with no completion content and no signal that anything went wrong.</p>
+<p>Onwards detects the embedded <code>error</code> envelope <em>before</em> strict deserialization and forwards it as a stand-alone event:</p>
+<pre><code class="language-text">data: {"error":{"message":"Rate limit exceeded","type":"rate_limit_error","param":null,"code":429}}
+</code></pre>
+<p>The chunk wrapper is stripped so the emitted SSE data line begins with <code>{"error"</code> — that prefix is what the <code>fusillade</code> reassembler in this workspace matches on to reclassify the response from HTTP 200 to the embedded <code>code</code>. End-to-end, an upstream-of-upstream 429 becomes a real HTTP 429 to the client, with retry semantics intact.</p>
+<p>This applies to both bare error chunks and chunks that carry completion fields alongside the error. Untrusted upstreams additionally have the embedded <code>error.code</code> masked (per the table above) and the prose replaced with a generic message; trusted targets forward the envelope verbatim.</p>
+<h2 id="streams-the-upstream-breaks-off"><a class="header" href="#streams-the-upstream-breaks-off">Streams the upstream breaks off</a></h2>
+<p>A stream can also stop without any error from the upstream: the connection drops, an event is malformed or exceeds the SSE buffer limit, or the body ends without <code>[DONE]</code>. Strict mode never ends such a stream with a transport error or a quiet close. On chat completions, completions and Responses streams it sends one last event and closes the body normally:</p>
+<pre><code class="language-text">data: {"error":{"message":"The response stream was interrupted before it finished. Retry the request.","type":"api_error","param":null,"code":502}}
+</code></pre>
+<p>Official OpenAI SDKs raise this as an API error, and the batch reassembler reclassifies it as a retryable <code>502</code>. If every requested choice (<code>n</code>) had already finished, or the usage-only chunk that follows them had arrived, only the trailer was lost, and the stream ends with <code>data: [DONE]</code> instead. Usage on a content chunk (<code>continuous_usage_stats</code>) doesn’t count. The stream ends at its own <code>[DONE]</code>, an embedded error event, or a final Responses event; anything the upstream sends after that isn’t forwarded.</p>
+<h2 id="supported-endpoints"><a class="header" href="#supported-endpoints">Supported endpoints</a></h2>
+<p>Strict mode currently supports:</p>
+<ul>
+<li><code>/v1/chat/completions</code> (streaming and non-streaming) - Full sanitization</li>
+<li><code>/v1/completions</code> (streaming and non-streaming) - Full sanitization</li>
+<li><code>/v1/embeddings</code> - Full sanitization</li>
+<li><code>/v1/responses</code> (Open Responses API, streaming and non-streaming) - Full sanitization</li>
+<li><code>/v1/models</code> - Model listing (no sanitization needed)</li>
+</ul>
+<p>All supported endpoints include:</p>
+<ul>
+<li><strong>Request validation</strong> - Invalid requests fail immediately with clear error messages</li>
+<li><strong>Response sanitization</strong> - Third-party metadata automatically removed</li>
+<li><strong>Model field rewriting</strong> - Ensures consistency with client request</li>
+<li><strong>Error standardization</strong> - Third-party error details never exposed</li>
+</ul>
+<p>Requests to unsupported endpoints will return <code>404 Not Found</code> when strict mode is enabled.</p>
+<h2 id="parameters-not-every-backend-supports"><a class="header" href="#parameters-not-every-backend-supports">Parameters not every backend supports</a></h2>
+<p>Some chat parameters are engine extensions or options that not every backend behind a model can honour, for example <code>n</code> greater than 1, <code>logprobs</code>, <code>guided_json</code> or <code>min_tokens</code>. The full list, with the values that count as absent (such as <code>n: 1</code>, <code>logprobs: false</code> or <code>top_logprobs: 0</code>), is the chat catalog in <code>onwards::unsupported_params</code>. <code>chat_template_kwargs</code> isn’t in it: strict mode refuses that field outright and points to <code>reasoning_effort</code> instead.</p>
+<p>Legacy completions requests have their own, shorter catalog: <code>n</code> and <code>best_of</code> values other than 1 (normally greater than 1), <code>logprobs</code> and <code>prompt_logprobs</code>. On that surface <code>logprobs</code> is a count, and any count, including <code>0</code>, asks for log probabilities; only a missing or <code>null</code> value counts as absent.</p>
+<p>Strict mode checks every Chat Completions and legacy completions request against its surface’s catalog after schema validation (on chat, before reasoning validation):</p>
+<ul>
+<li>Each matching parameter increments <code>onwards_unsupported_params_total{param, model, traffic, action}</code>. <code>action</code> is <code>rejected</code>, <code>allowed</code> (on the reject list but allowed for this model) or <code>logged</code>. A <code>logged</code> request can still be refused by a later check, such as reasoning validation.</li>
+<li>The <code>onwards.request</code> trace span gets <code>onwards.unsupported_params</code>, the matching parameter names joined by commas, and <code>onwards.account</code> and <code>onwards.api_key_id</code> from the labels of the key the request presented, when it has them. Values and request bodies are never recorded.</li>
+<li>If any parameter is in the gateway’s reject list, the whole request gets a <code>400</code> with code <code>unsupported_parameter</code> naming the rejected parameters, for example <code>Unsupported parameter(s): `logprobs` </code>, and is not forwarded. A request whose flagged parameters are all outside the reject list is forwarded unchanged.</li>
+</ul>
+<p>The check covers Chat Completions requests, including Responses and Messages requests that an edge such as dwctl has translated into Chat Completions before they reach onwards, and legacy <code>/v1/completions</code> requests. Native <code>/v1/responses</code> requests are forwarded to an upstream that speaks the Responses API itself and aren’t checked.</p>
+<p>The reject list is empty by default, so the check only observes. Set it with <code>AppState::with_rejected_params</code>; in dwctl, use <code>onwards.rejected_params</code>. The list holds names, so a listed name is refused on every surface whose catalog has it: rejecting <code>logprobs</code> refuses <code>logprobs: true</code> on chat and any <code>logprobs</code> count on legacy completions. A name outside both catalogs is a configuration error.</p>
+<p>A model can be exempted from part of the reject list with <code>AppState::with_model_allowed_params</code> (in dwctl, <code>onwards.model_allowed_params</code>), keyed by model name. For names also present in the reject list, the listed parameters are forwarded for that model and remain refused for every other. A serving-class route (<code>model:&lt;class&gt;</code>, a target with <code>class_route_of</code>) is served by its model’s workers, so it takes its model’s exceptions; an entry keyed by a class route name is never used. Use it for a model whose every worker honours a parameter the rest of the fleet can’t. The same name check applies.</p>
+<h2 id="comparison-with-response-sanitization"><a class="header" href="#comparison-with-response-sanitization">Comparison with response sanitization</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Feature</th><th>Response Sanitization</th><th>Strict Mode</th></tr>
+</thead>
+<tbody>
+<tr><td>Request validation</td><td>✗ No</td><td>✓ Yes</td></tr>
+<tr><td>Response sanitization</td><td>✓ Yes</td><td>✓ Yes</td></tr>
+<tr><td>Error standardization</td><td>✗ No</td><td>✓ Yes</td></tr>
+<tr><td>Endpoint coverage</td><td><code>/v1/chat/completions</code> only</td><td>Chat, Embeddings, Responses, Models</td></tr>
+<tr><td>Router type</td><td>Wildcard passthrough</td><td>Typed handlers</td></tr>
+<tr><td>Use case</td><td>Simple response cleaning</td><td>Production security &amp; compliance</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Important:</strong> When strict mode is enabled globally, the per-target <code>sanitize_response</code> flag is automatically ignored. Strict mode handlers perform complete sanitization themselves, so enabling <code>sanitize_response: true</code> on individual targets has no effect and won’t cause double sanitization.</p>
+<p><strong>When to use strict mode:</strong></p>
+<ul>
+<li>Production deployments requiring security hardening</li>
+<li>Compliance requirements around error message content</li>
+<li>Multi-provider setups needing guaranteed response consistency</li>
+<li>Applications that need request validation before forwarding</li>
+</ul>
+<p><strong>When to use response sanitization:</strong></p>
+<ul>
+<li>Simple use cases where you only need response cleaning</li>
+<li>Non-security-critical deployments</li>
+<li>Maximum flexibility with endpoint coverage</li>
+</ul>
+<h2 id="trusted-providers"><a class="header" href="#trusted-providers">Trusted Providers</a></h2>
+<p>In strict mode, you can mark providers as trusted to bypass error sanitization while keeping success response sanitization. This is useful when you have providers you fully control (e.g., your own OpenAI account) and want their detailed error messages to help with debugging, while still ensuring response consistency.</p>
+<p>Trust can be set at two levels:</p>
+<ul>
+<li><strong>Pool level</strong> (<code>trusted</code> on the target) — default for all providers in the pool</li>
+<li><strong>Provider level</strong> (<code>trusted</code> inside a provider entry) — overrides the pool default for that specific provider</li>
+</ul>
+<p>This is the only exception to strict mode’s error standardization guarantees: when a provider is effectively trusted, its errors may be forwarded with full third-party details instead of being standardized.</p>
+<h3 id="configuration-3"><a class="header" href="#configuration-3">Configuration</a></h3>
+<p><strong>Single-provider (pool-level trusted):</strong></p>
+<pre><code class="language-json">{
+  "strict_mode": true,
+  "targets": {
+    "gpt-4": {
+      "url": "https://api.openai.com",
+      "onwards_key": "sk-...",
+      "trusted": true
+    },
+    "third-party": {
+      "url": "https://some-provider.com",
+      "onwards_key": "sk-..."
+    }
+  }
+}
+</code></pre>
+<p><strong>Uniform pool-level trusted:</strong></p>
+<pre><code class="language-json">{
+  "strict_mode": true,
+  "targets": {
+    "gpt-4-pool": {
+      "trusted": true,
+      "providers": [
+        { "url": "https://api.openai.com", "onwards_key": "sk-primary-..." },
+        { "url": "https://api.openai.com", "onwards_key": "sk-backup-..." }
+      ]
+    }
+  }
+}
+</code></pre>
+<p><strong>Mixed trust within a pool (per-provider override):</strong></p>
+<pre><code class="language-json">{
+  "strict_mode": true,
+  "targets": {
+    "gpt-4": {
+      "trusted": false,
+      "providers": [
+        { "url": "https://internal.example.com", "trusted": true },
+        { "url": "https://external.example.com" }
+      ]
+    }
+  }
+}
+</code></pre>
+<p>Here, the internal provider’s error responses keep their message, in the OpenAI envelope (see below). The external provider omits <code>trusted</code>, so it inherits the pool default (<code>false</code>) and has its error responses sanitized. This lets you mix trusted internal infrastructure with untrusted external providers inside a single pool.</p>
+<h3 id="behavior"><a class="header" href="#behavior">Behavior</a></h3>
+<p>When a pool is marked as <code>trusted: true</code>:</p>
+<p><strong>Success responses (200 OK) are STILL sanitized:</strong></p>
+<ul>
+<li>Model field IS rewritten to match the client’s request</li>
+<li>Provider-specific metadata IS removed (costs, trace IDs, custom fields)</li>
+<li>Response IS validated against OpenAI schemas</li>
+<li>Content-Length headers ARE updated correctly</li>
+<li>Streaming responses ARE parsed and sanitized line-by-line</li>
+</ul>
+<p><strong>Error responses (4xx, 5xx) bypass sanitization:</strong></p>
+<ul>
+<li>An error already in OpenAI’s <code>{"error": {...}}</code> envelope is forwarded unchanged: its message, metadata, provider-specific details (stack traces, debug info) and custom fields all reach the client</li>
+<li>An error in any other shape is rebuilt as an OpenAI envelope that keeps only the message: its top-level <code>message</code> (or a string <code>error</code>) becomes <code>error.message</code>, <code>error.type</code> follows the status as for sanitized errors, and the original <code>type</code>, <code>code</code>, <code>details</code> and other fields are dropped. Dynamo’s <code>{"message": ..., "type": "Bad Request", "code": 400}</code> is the common case; its context-length refusals get the code <code>context_length_exceeded</code></li>
+<li>An encoded (compressed) error body, or one larger than 64 KiB, is forwarded unchanged. If reading the body fails, the client gets the generic envelope for the status</li>
+</ul>
+<p>This allows you to get detailed debugging information from errors while maintaining response consistency for successful requests.</p>
+<h3 id="security-warning"><a class="header" href="#security-warning">Security Warning</a></h3>
+<p>⚠️ <strong>Use trusted providers carefully.</strong> Marking a provider as trusted bypasses error sanitization for that provider:</p>
+<p><strong>What is exposed for trusted providers:</strong></p>
+<ul>
+<li>Error details and stack traces from the provider</li>
+<li>Provider-specific error metadata (trace IDs, internal error codes)</li>
+<li>Debug information in error responses</li>
+</ul>
+<p><strong>What is NOT exposed (still sanitized):</strong></p>
+<ul>
+<li>Success responses are fully sanitized (model rewritten, metadata removed)</li>
+<li>Provider metadata in successful requests (costs, trace IDs) is still stripped</li>
+<li>Responses still match OpenAI schema exactly for successful requests</li>
+</ul>
+<p><strong>Only mark providers as trusted when you fully control or trust them.</strong> This typically means:</p>
+<ul>
+<li>Your own OpenAI/Anthropic accounts (providers using your API keys)</li>
+<li>Self-hosted models you operate</li>
+<li>Internal services you maintain</li>
+</ul>
+<p><strong>Do not mark third-party providers as trusted</strong> unless you want their detailed error messages exposed to your clients. Trusted providers are designed for debugging your own infrastructure, not for production use with external providers.</p>
+<h3 id="interaction-with-model-override-header"><a class="header" href="#interaction-with-model-override-header">Interaction with Model Override Header</a></h3>
+<p>Onwards supports the <code>model-override</code> header to route requests to different pools than specified in the request body. Trust is resolved from the <strong>provider that actually handles the request</strong> (after routing and provider selection), so it correctly reflects the resolved model rather than what the client specified in the body.</p>
+<p>This means if a client sends:</p>
+<ul>
+<li>Request body with <code>"model": "trusted-pool"</code></li>
+<li>Header with <code>model-override: untrusted-pool</code></li>
+</ul>
+<p>The request will route to <code>untrusted-pool</code> and <strong>sanitization will be applied</strong> based on that pool’s provider trust settings, preventing metadata leakage. Clients cannot bypass sanitization by exploiting mismatches between body and header model resolution.</p>
+<h2 id="implementation-details"><a class="header" href="#implementation-details">Implementation details</a></h2>
+<p>For developers working on the Onwards codebase:</p>
+<p><strong>Router architecture:</strong></p>
+<ul>
+<li>Strict mode uses typed Axum handlers defined in <code>src/strict/handlers.rs</code></li>
+<li>Each endpoint has dedicated request/response schema types in <code>src/strict/schemas/</code></li>
+<li>Requests are deserialized using serde, which automatically validates structure</li>
+<li><code>response_transform_fn</code> is skipped when strict mode is enabled to prevent double sanitization</li>
+</ul>
+<p><strong>Response sanitization:</strong></p>
+<ul>
+<li>Responses are deserialized through strict schemas (extra fields automatically dropped by serde)</li>
+<li>Malformed responses fail closed with standard errors - never passed through</li>
+<li>Model field is rewritten to match the original request model</li>
+<li>Re-serialized to ensure only defined fields are present</li>
+<li>Content-Length headers updated to match sanitized response size</li>
+<li>Applies to both non-streaming responses and SSE chunks</li>
+<li>SSE streams processed line-by-line to handle multi-line events and strip comments</li>
+</ul>
+<p><strong>Error handling:</strong></p>
+<ul>
+<li>Third-party errors are intercepted in <code>sanitize_error_response()</code></li>
+<li>Original error logged with <code>error!()</code> macro for server-side debugging</li>
+<li>Standard error generated based only on HTTP status code</li>
+<li>OpenAI-compatible format guaranteed via <code>error_response()</code> helper</li>
+<li>Deserialization failures return standard errors, never leak malformed responses</li>
+</ul>
+<p><strong>Trust resolution:</strong></p>
+<ul>
+<li><code>target_message_handler</code> resolves effective trust as <code>provider.trusted.unwrap_or(pool.trusted)</code> after provider selection</li>
+<li>The resolved trust is attached to the response via a <code>ResolvedTrust</code> extension</li>
+<li>Strict mode handlers read it via <code>ForwardResult.trusted</code> — no separate pool lookup needed</li>
+<li>Ensures trust reflects the actual provider that handled the request, including after fallback retries</li>
+</ul>
+<p><strong>Testing:</strong></p>
+<ul>
+<li>Request/response schema tests in each schema module</li>
+<li>Integration tests in <code>src/strict/handlers.rs</code> verify sanitization behavior</li>
+<li>Tests verify fail-closed behavior on malformed responses (no passthrough)</li>
+<li>Tests verify SSE multi-line events and comment stripping</li>
+<li>Tests verify Content-Length header correctness after sanitization</li>
+<li>Tests verify per-provider trusted overrides pool-level setting in both directions</li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="response-sanitization"><a class="header" href="#response-sanitization">Response Sanitization</a></h1>
+<p>Onwards can enforce strict OpenAI API schema compliance for <code>/v1/chat/completions</code> responses. This feature:</p>
+<ul>
+<li><strong>Removes provider-specific fields</strong> from responses</li>
+<li><strong>Rewrites the model field</strong> to match what the client originally requested</li>
+<li><strong>Supports both streaming and non-streaming</strong> responses</li>
+<li><strong>Validates responses</strong> against OpenAI’s official API schema</li>
+<li><strong>Sanitizes error responses</strong> to prevent upstream provider details from leaking to clients</li>
+</ul>
+<p>This is useful when proxying to non-OpenAI providers that add custom fields, or when using <code>onwards_model</code> to rewrite model names upstream.</p>
+<blockquote>
+<p><strong>Note:</strong> For production deployments requiring additional security (request validation, error standardization), consider using <a href="#strict-mode">Strict Mode</a> instead, which includes response sanitization plus comprehensive security features.</p>
+</blockquote>
+<h2 id="enabling-response-sanitization"><a class="header" href="#enabling-response-sanitization">Enabling response sanitization</a></h2>
+<p>Add <code>sanitize_response: true</code> to any target or provider in your configuration.</p>
+<p><strong>Single provider:</strong></p>
+<pre><code class="language-json">{
+  "targets": {
+    "gpt-4": {
+      "url": "https://api.openai.com",
+      "onwards_key": "sk-your-key",
+      "onwards_model": "gpt-4-turbo-2024-04-09",
+      "sanitize_response": true
+    }
+  }
+}
+</code></pre>
+<p><strong>Pool with multiple providers:</strong></p>
+<pre><code class="language-json">{
+  "targets": {
+    "gpt-4": {
+      "sanitize_response": true,
+      "providers": [
+        {
+          "url": "https://api1.example.com",
+          "onwards_key": "sk-key-1"
+        },
+        {
+          "url": "https://api2.example.com",
+          "onwards_key": "sk-key-2"
+        }
+      ]
+    }
+  }
+}
+</code></pre>
+<h2 id="how-it-works-3"><a class="header" href="#how-it-works-3">How it works</a></h2>
+<p>When <code>sanitize_response: true</code> and a client requests <code>model: gpt-4</code>:</p>
+<ol>
+<li><strong>Request sent upstream</strong> with <code>model: gpt-4</code></li>
+<li><strong>Upstream responds</strong> with custom fields and <code>model: gpt-4-turbo-2024-04-09</code></li>
+<li><strong>Onwards sanitizes</strong>:
+<ul>
+<li>Parses response using OpenAI schema (removes unknown fields)</li>
+<li>Rewrites <code>model</code> field to <code>gpt-4</code> (matches original request)</li>
+<li>Reserializes clean response</li>
+</ul>
+</li>
+<li><strong>Client receives</strong> standard OpenAI response with <code>model: gpt-4</code></li>
+</ol>
+<h2 id="common-use-cases"><a class="header" href="#common-use-cases">Common use cases</a></h2>
+<p><strong>Third-party providers</strong> (e.g., Together AI) often add extra fields like <code>provider</code>, <code>native_finish_reason</code>, <code>cost</code>, etc. Sanitization strips these.</p>
+<p><strong>Provider comparison</strong> – normalize responses from different providers for consistent handling.</p>
+<p><strong>Debugging</strong> – reduce noise by filtering to only standard OpenAI fields.</p>
+<h2 id="error-sanitization"><a class="header" href="#error-sanitization">Error sanitization</a></h2>
+<p>When <code>sanitize_response: true</code>, error responses from upstream providers are also sanitized. This prevents information leakage – upstream error bodies can contain provider names, internal URLs, and model identifiers that you may not want exposed to clients.</p>
+<h3 id="how-it-works-1-1"><a class="header" href="#how-it-works-1-1">How it works</a></h3>
+<p>Onwards replaces the upstream error body with a generic OpenAI-compatible error, while preserving the original HTTP status code:</p>
+<ul>
+<li><strong>4xx errors</strong> are replaced with:</li>
+</ul>
+<pre><code class="language-json">{
+  "error": {
+    "message": "The upstream provider rejected the request.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "upstream_error"
+  }
+}
+</code></pre>
+<ul>
+<li><strong>5xx errors</strong> (and any other non-2xx status) are replaced with:</li>
+</ul>
+<pre><code class="language-json">{
+  "error": {
+    "message": "An internal error occurred. Please try again later.",
+    "type": "internal_error",
+    "param": null,
+    "code": "internal_error"
+  }
+}
+</code></pre>
+<p>The original error body is logged at <code>ERROR</code> level (up to 64 KB) for debugging, so operators can still investigate upstream failures without exposing details to clients.</p>
+<h3 id="errors-embedded-in-2xx-sse-streams-1"><a class="header" href="#errors-embedded-in-2xx-sse-streams-1">Errors embedded in 2xx SSE streams</a></h3>
+<p>Some providers return <code>HTTP 200 OK</code> and start an SSE stream even when the upstream of the upstream has failed, embedding the failure in a chunk alongside (or instead of) normal completion fields:</p>
+<pre><code class="language-text">data: {"id":"...","object":"chat.completion.chunk","choices":[],"error":{"code":429,"message":"..."}}
+</code></pre>
+<p>Without handling, the lenient deserializer absorbs the <code>error</code> field into its unknown-fields map and drops it on re-serialize, leaving the caller with a content-less stream and no signal that anything went wrong. With <code>sanitize_response: true</code>, Onwards detects the embedded <code>error</code> envelope and forwards it as a stand-alone event with the chunk wrapper stripped:</p>
+<pre><code class="language-text">data: {"error":{"code":429,"message":"..."}}
+</code></pre>
+<p>The emitted data line begins with <code>{"error"</code>, the prefix downstream reassemblers match on to reclassify the response from HTTP 200 to the embedded <code>code</code>.</p>
+<p><strong>Non-strict mode forwards the error verbatim.</strong> The provider’s message and the original status <code>code</code> pass through unchanged — non-strict mode does <strong>not</strong> mask account-class codes (<code>401</code>/<code>402</code>/<code>403</code>/<code>451</code>) or replace the provider’s prose. If you need that protection so callers can’t probe the operator’s auth/billing/jurisdictional state, use <a href="#strict-mode">Strict Mode</a>, which masks account-class codes and replaces untrusted error messages with generic ones.</p>
+<blockquote>
+<p>⚠️ <strong>Security warning:</strong> Verbatim forwarding passes the <strong>entire</strong> error object through to your clients — every field, including the provider’s <code>message</code>, billing/auth state hints, and any nested <code>metadata</code>/<code>raw</code>/unknown fields. Do not enable <code>sanitize_response: true</code> on targets proxying untrusted third parties if you need to hide upstream internals. Use <a href="#strict-mode">Strict Mode</a> for production deployments requiring information-leakage prevention.</p>
+</blockquote>
+<h3 id="error-format"><a class="header" href="#error-format">Error format</a></h3>
+<p>All Onwards error responses (both sanitized upstream errors and errors generated by Onwards itself) use the OpenAI-compatible <code>{"error": {...}}</code> envelope:</p>
+<pre><code class="language-json">{
+  "error": {
+    "message": "...",
+    "type": "...",
+    "param": null,
+    "code": "..."
+  }
+}
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>message</code></td><td>Human-readable error description</td></tr>
+<tr><td><code>type</code></td><td>Error category (<code>invalid_request_error</code>, <code>rate_limit_error</code>, <code>internal_error</code>)</td></tr>
+<tr><td><code>param</code></td><td>The request parameter that caused the error, if applicable</td></tr>
+<tr><td><code>code</code></td><td>Machine-readable error code</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="supported-endpoints-1"><a class="header" href="#supported-endpoints-1">Supported endpoints</a></h2>
+<p>Currently supports:</p>
+<ul>
+<li><code>/v1/chat/completions</code> (streaming and non-streaming)</li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="load-balancing"><a class="header" href="#load-balancing">Load Balancing</a></h1>
+<p>Onwards supports load balancing across multiple providers for a single alias, with automatic failover, weighted distribution, and configurable retry behavior.</p>
+<h2 id="configuration-4"><a class="header" href="#configuration-4">Configuration</a></h2>
+<pre><code class="language-json">{
+  "targets": {
+    "gpt-4": {
+      "strategy": "weighted_random",
+      "fallback": {
+        "enabled": true,
+        "on_status": [429, 5],
+        "on_rate_limit": true
+      },
+      "providers": [
+        { "url": "https://api.openai.com", "onwards_key": "sk-key-1", "weight": 3 },
+        { "url": "https://api.openai.com", "onwards_key": "sk-key-2", "weight": 1 }
+      ]
+    }
+  }
+}
+</code></pre>
+<h2 id="strategy"><a class="header" href="#strategy">Strategy</a></h2>
+<ul>
+<li><strong><code>weighted_random</code></strong> (default): Distributes traffic randomly based on weights. A provider with <code>weight: 3</code> receives ~3x the traffic of <code>weight: 1</code>.</li>
+<li><strong><code>priority</code></strong>: Always routes to the first provider. Falls through to subsequent providers only when fallback is triggered.</li>
+</ul>
+<h2 id="fallback"><a class="header" href="#fallback">Fallback</a></h2>
+<p>Controls automatic retry on other providers when requests fail:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>enabled</code></td><td>bool</td><td><code>false</code></td><td>Master switch for fallback</td></tr>
+<tr><td><code>on_status</code></td><td>int[]</td><td>–</td><td>Status codes that trigger fallback (supports wildcards)</td></tr>
+<tr><td><code>realtime_on_status</code></td><td>int[]</td><td><code>[]</code></td><td>Extra statuses that trigger fallback for realtime requests only</td></tr>
+<tr><td><code>on_rate_limit</code></td><td>bool</td><td><code>false</code></td><td>Fallback when hitting local rate limits</td></tr>
+<tr><td><code>first_token_timeout_ms</code></td><td>int</td><td>–</td><td>Failover deadline for the first token of a streamed response; <code>0</code> disables (see below)</td></tr>
+<tr><td><code>affinity</code></td><td>object</td><td>–</td><td>Priority pools only: choose preferred-first once per conversation instead of per request (see below)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Status code wildcards:</p>
+<ul>
+<li><code>5</code> matches all 5xx (500-599)</li>
+<li><code>50</code> matches 500-509</li>
+<li><code>502</code> matches exact 502</li>
+</ul>
+<p>When fallback triggers, the next provider is selected based on strategy (weighted random resamples from remaining pool; priority uses definition order).</p>
+<h3 id="first-token-failover"><a class="header" href="#first-token-failover">First-token failover</a></h3>
+<p>A provider can accept a streamed request and then stall: the headers arrive, but no token ever does. <code>first_token_timeout_ms</code> bounds that wait, so the request fails over instead of hanging. Set a proxy-wide default with <code>AppState::with_first_token_timeout</code>; a pool’s own value overrides it.</p>
+<p>The deadline is only armed when all of these hold, so it can reroute a stalled request but never fail one that would otherwise have succeeded:</p>
+<ul>
+<li>The request is <code>"stream": true</code>. A non-streaming response only sends headers once the whole completion is done, so a deadline would cut off long answers.</li>
+<li>The pool has more than one provider, and the attempt is not the last one the attempt budget allows.</li>
+<li>The request doesn’t carry the header set with <code>AppState::with_first_token_timeout_exempt_header</code>.</li>
+</ul>
+<p>It bounds the wait for response headers and, in strict mode, the wait for the first real SSE frame. Keep-alive comments don’t count. Nothing has reached the client at that point, so the next provider starts cleanly.</p>
+<h3 id="first-token-observations"><a class="header" href="#first-token-observations">First-token observations</a></h3>
+<p>Two metrics expose the existing first-token checks without changing provider
+selection or failover:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Metric</th><th>Type</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onwards_first_token_seconds</code></td><td>Histogram</td><td>Time from the start of an attempt to its first observed non-<code>[DONE]</code> SSE data frame</td></tr>
+<tr><td><code>onwards_first_token_breaches_total</code></td><td>Counter</td><td>First-token failover deadlines that expired, while waiting for headers or an SSE frame</td></tr>
+</tbody>
+</table>
+</div>
+<p>Both have <code>model</code>, <code>pool</code>, and <code>role</code> labels. <code>model</code> is the requested, validated
+alias, as for <code>onwards_model_inflight</code>; <code>pool</code> is the resolved pool name
+(<code>default</code> or a named pool such as <code>completions</code>, including after a routing
+redirect). <code>role</code> is <code>preferred</code> for the first provider in definition order
+and <code>alternate</code> for every other provider, regardless of attempt order or
+selection strategy. Alternate providers are aggregated; provider URLs are
+never labels.</p>
+<p>Samples come only from the existing strict-mode 2xx SSE lead-frame check.
+They include the wait for headers and skip keep-alive comments, embedded
+errors, and <code>[DONE]</code>. A <code>[DONE]</code>-only stream remains valid and does not become
+retryable. The measurement is time to a data frame, which can contain metadata
+such as a role delta; it does not require generated text.</p>
+<p>This histogram has partial coverage: non-strict streams and non-SSE responses
+produce no samples. Without an armed first-token deadline, the existing peek
+has time and event limits; a first frame arriving after those limits is also
+unobserved. Observing those streams would require additional instrumentation.
+Do not interpret the histogram as the full latency distribution or combine its
+count with the breach counter to estimate an overall breach rate.</p>
+<p>A deadline expiry is a censored observation, so it increments only the breach
+counter, never the histogram. The counter measures the configured <strong>failover
+deadline</strong>, not a separate latency budget. Network errors, HTTP or embedded
+upstream errors, and the provider’s independent request timeout do not increment
+it. Non-strict requests can still increment it while waiting for headers.</p>
+<h2 id="pool-level-options"><a class="header" href="#pool-level-options">Pool-level options</a></h2>
+<p>Settings that apply to the entire alias:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>keys</code></td><td>Access control keys for this alias</td></tr>
+<tr><td><code>rate_limit</code></td><td>Rate limit for all requests to this alias</td></tr>
+<tr><td><code>concurrency_limit</code></td><td>Max concurrent requests to this alias</td></tr>
+<tr><td><code>response_headers</code></td><td>Headers added to all responses</td></tr>
+<tr><td><code>strategy</code></td><td><code>weighted_random</code> or <code>priority</code></td></tr>
+<tr><td><code>fallback</code></td><td>Retry configuration (see above)</td></tr>
+<tr><td><code>providers</code></td><td>Array of provider configurations</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="provider-level-options"><a class="header" href="#provider-level-options">Provider-level options</a></h2>
+<p>Settings specific to each provider:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>url</code></td><td>Provider endpoint URL</td></tr>
+<tr><td><code>onwards_key</code></td><td>API key for this provider</td></tr>
+<tr><td><code>onwards_model</code></td><td>Model name override</td></tr>
+<tr><td><code>weight</code></td><td>Traffic weight (default: 1)</td></tr>
+<tr><td><code>rate_limit</code></td><td>Provider-specific rate limit</td></tr>
+<tr><td><code>concurrency_limit</code></td><td>Provider-specific concurrency limit</td></tr>
+<tr><td><code>response_headers</code></td><td>Provider-specific headers</td></tr>
+<tr><td><code>trusted</code></td><td>Override pool-level trust for strict mode error sanitization (<code>true</code>/<code>false</code>; omit to inherit from pool)</td></tr>
+<tr><td><code>propagate_trace_context</code></td><td>Whether to inject W3C <code>traceparent</code> / <code>tracestate</code> headers on outbound requests to this provider (<code>true</code>/<code>false</code>; omit to inherit from the resolved <code>trusted</code> value). Useful for preventing trace IDs from leaking to third-party providers whose downstream HTTP fetches would re-emit them. See <a href="#trace-context-propagation">Trace context propagation</a> below.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="trace-context-propagation"><a class="header" href="#trace-context-propagation">Trace context propagation</a></h2>
+<p><code>onwards</code> forwards W3C trace context (<code>traceparent</code> and <code>tracestate</code>
+headers) on outbound requests to upstream providers, so a downstream
+service that participates in your distributed tracing fabric can stitch
+its spans into the calling trace.</p>
+<p>Whether the headers are sent is controlled by <code>propagate_trace_context</code>:</p>
+<ul>
+<li><code>propagate_trace_context: true</code> — always propagate</li>
+<li><code>propagate_trace_context: false</code> — never propagate</li>
+<li><em>omitted</em> (default) — inherit from the resolved <code>trusted</code> value:
+<ul>
+<li>per-provider <code>trusted: true|false</code> overrides</li>
+<li>falling back to the pool-level <code>trusted</code> (default <code>false</code>)</li>
+</ul>
+</li>
+</ul>
+<p>In effect: <strong>trusted upstreams receive trace context by default;
+untrusted upstreams do not</strong>. This prevents trace IDs from leaking to
+third-party services that may re-emit them on their own outbound
+calls (e.g., a provider’s image fetcher echoing your <code>traceparent</code>
+back to whatever URL the caller supplied).</p>
+<blockquote>
+<p><strong>Migration note.</strong> Prior to onwards v0.28, <code>traceparent</code> was
+propagated to every upstream unconditionally. After this change,
+non-trusted upstreams no longer propagate by default (and any inbound
+trace context is stripped before forwarding to them). If you rely on
+trace continuity across <code>onwards → upstream</code> and the upstream isn’t
+marked <code>trusted: true</code>, set <code>propagate_trace_context: true</code> on that
+provider. The field is <strong>provider-scoped</strong>: set it on each relevant
+entry of a pool’s <code>providers</code> array, or on a legacy single-provider
+target. There is no pool-level <code>propagate_trace_context</code> key — for a
+whole pool, mark the pool <code>trusted: true</code> (which both bypasses
+error sanitization and enables propagation) or set the field on each
+provider entry.</p>
+</blockquote>
+<h2 id="examples-2"><a class="header" href="#examples-2">Examples</a></h2>
+<h3 id="primarybackup-failover"><a class="header" href="#primarybackup-failover">Primary/backup failover</a></h3>
+<pre><code class="language-json">{
+  "targets": {
+    "gpt-4": {
+      "strategy": "priority",
+      "fallback": { "enabled": true, "on_status": [5], "on_rate_limit": true },
+      "providers": [
+        { "url": "https://primary.example.com", "onwards_key": "sk-primary" },
+        { "url": "https://backup.example.com", "onwards_key": "sk-backup" }
+      ]
+    }
+  }
+}
+</code></pre>
+<h3 id="multiple-api-keys-with-pool-level-rate-limit"><a class="header" href="#multiple-api-keys-with-pool-level-rate-limit">Multiple API keys with pool-level rate limit</a></h3>
+<pre><code class="language-json">{
+  "targets": {
+    "gpt-4": {
+      "rate_limit": { "requests_per_second": 100, "burst_size": 200 },
+      "providers": [
+        { "url": "https://api.openai.com", "onwards_key": "sk-key-1" },
+        { "url": "https://api.openai.com", "onwards_key": "sk-key-2" }
+      ]
+    }
+  }
+}
+</code></pre>
+<h2 id="backwards-compatibility"><a class="header" href="#backwards-compatibility">Backwards compatibility</a></h2>
+<p>Single-provider configs still work unchanged:</p>
+<pre><code class="language-json">{
+  "targets": {
+    "gpt-4": {
+      "url": "https://api.openai.com",
+      "onwards_key": "sk-key"
+    }
+  }
+}
+</code></pre>
+<h2 id="load-aware-priority-share"><a class="header" href="#load-aware-priority-share">Load-aware priority share</a></h2>
+<p>Priority pools with enabled fallback and multiple providers automatically adjust
+the share of requests that try the preferred provider first. The share decreases
+when the preferred provider’s breach rate — first frames later than the budget,
+plus overload statuses such as 429, 503 and 529 — rises above a target, holds
+inside a hysteresis band, and recovers in steps once the rate stays low or the
+pool has too few samples to judge. A pool that temporarily drops to one provider
+keeps its controller and resumes it when the preferred provider returns. Set
+<code>fallback.aimd.enabled: false</code> to opt out, or override the default parameters.
+The controller applies only to eligible strict-mode streams, and it preserves the
+preferred provider in subsequent failover attempts. See
+<a href="#load-aware-failover">load-aware failover</a> for configuration, eligibility,
+sampling limits, reload behavior and rollout.</p>
+<h3 id="conversation-affinity"><a class="header" href="#conversation-affinity">Conversation affinity</a></h3>
+<p>An agentic conversation sends many turns, each repeating the conversation so
+far. The provider that served the previous turn usually still holds that prefix
+in its cache; another provider has to process it again. When the preferred
+provider cannot take every request, choosing per request moves conversations
+back and forth and loses the cache on both sides.</p>
+<p><code>fallback.affinity</code> makes the choice per conversation. Each realtime request is
+keyed by an explicit identifier when the client sends one (<code>x-session-id</code>
+header, or <code>session_id</code> / <code>prompt_cache_key</code> in the body), otherwise by the
+conversation’s opening: its first system or developer message and its first
+other message. The key maps to a point in <code>[0, 1)</code>, and the preferred provider is
+tried first when the point is below the pool’s affinity share. The share admits
+about <code>target_conversations</code> of the conversations active in the last
+<code>active_window_ms</code>, and moves only when the admitted count leaves
+<code>target_conversations ± margin</code>, so admitted conversations stay put while the
+population is steady.</p>
+<pre><code class="language-json">"fallback": {
+  "enabled": true,
+  "affinity": { "target_conversations": 50 }
+}
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>target_conversations</code></td><td>required</td><td>Conversations to keep on the preferred provider</td></tr>
+<tr><td><code>margin</code></td><td>a tenth of the target</td><td>Drift allowed before the share moves; at most the target</td></tr>
+<tr><td><code>active_window_ms</code></td><td><code>600000</code></td><td>How long a conversation stays active after its last request</td></tr>
+<tr><td><code>update_interval_ms</code></td><td><code>60000</code></td><td>The share is recomputed at multiples of this wall-clock interval</td></tr>
+<tr><td><code>max_tracked</code></td><td><code>100000</code></td><td>Conversations tracked per process; when full, the tracker keeps the ones that decide the share</td></tr>
+<tr><td><code>enabled</code></td><td><code>true</code></td><td>Set <code>false</code> to keep per-request selection</td></tr>
+</tbody>
+</table>
+</div>
+<p>Replicas share no state. Each records the conversations it sees and recomputes
+the share at the same wall-clock instants; because a conversation’s requests are
+spread across replicas, they see the same conversations and reach the same
+share. The <a href="#load-aware-priority-share">load-aware share</a> still caps the
+preferred side for eligible streams, so an overloaded preferred provider sheds
+conversations. Continuation pools and requests without a key keep ordinary
+priority selection.</p>
+<p><code>target_conversations</code> does not adapt: set it to what the preferred provider can
+serve concurrently, and change it when that capacity changes.</p>
+<h3 id="realtime-only-failover-statuses"><a class="header" href="#realtime-only-failover-statuses">Realtime-only failover statuses</a></h3>
+<p><code>fallback.realtime_on_status</code> adds statuses that fail a request over to the next
+provider only when the request is realtime — it lacks the header set with
+<code>AppState::with_first_token_timeout_exempt_header</code> — on top of <code>fallback.on_status</code>.
+It accepts the same wildcards. Use it for a provider’s over-capacity status:
+realtime callers are rerouted, while dispatched traffic that runs its own retries
+receives the upstream response.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="contributing"><a class="header" href="#contributing">Contributing</a></h1>
+<h2 id="testing"><a class="header" href="#testing">Testing</a></h2>
+<p>Run the test suite:</p>
+<pre><code class="language-bash">cargo test
+</code></pre>
+<h2 id="releases"><a class="header" href="#releases">Releases</a></h2>
+<p>Onwards is not published to crates.io. It stays a crate in this workspace and
+is consumed as a path dependency, so there is no crate version or release PR to
+prepare for it.</p>
+<p>Every push to <code>main</code> builds the standalone image as
+<code>ghcr.io/doublewordai/onwards:sha-&lt;commit&gt;</code>. The <code>main</code> and <code>latest</code> tags move
+to the commit that is <code>main</code>’s head. A pull request from this repository that
+runs backend CI builds the same image from its head commit and tags it with
+that commit’s SHA.</p>
+<p>The public repository gets one versioned export for the whole workspace on a
+weekday schedule. Its version comes from the conventional commit messages since
+the previous export: a <code>feat</code> bumps the minor; a <code>!</code> title marker or a
+<code>BREAKING CHANGE:</code> footer bumps the major, and every other commit bumps the
+patch. <code>release:</code> commits are ignored.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="load-aware-failover"><a class="header" href="#load-aware-failover">Load-Aware Failover</a></h1>
+<blockquote>
+<p>Status: AIMD is enabled by default for priority pools with fallback enabled
+and at least two providers. Nonstrict, nonstreaming and exempt requests retain
+ordinary routing. Set <code>aimd.enabled: false</code> to opt a pool/model out.</p>
+</blockquote>
+<h2 id="operating-the-controller"><a class="header" href="#operating-the-controller">Operating the controller</a></h2>
+<p>Existing eligible pools immediately use these defaults without a database backfill:</p>
+<pre><code class="language-json">{
+  "enabled": true,
+  "latency_budget_ms": 10000,
+  "breach_rate_target": 0.10,
+  "recovery_breach_rate": 0.03,
+  "window_samples": 100,
+  "min_samples": 20,
+  "share_step": 0.05,
+  "share_decay": 0.8,
+  "share_floor": 0.05,
+  "dwell_ms": 30000,
+  "idle_recovery_ms": 300000,
+  "overload_statuses": [429, 503, 529]
+}
+</code></pre>
+<p>The default 10-second latency budget and dwctl’s default 20-second first-token
+failover deadline are separate thresholds. An attempt whose first frame arrives
+between them keeps streaming from the preferred provider and is recorded as a
+breach; only an attempt with no first frame by the deadline is cut off and fails
+over. Breaches lower the share once the window’s breach rate exceeds the target,
+so sustained slowness shifts later requests to the alternates without cutting
+slow attempts off. Controllers and sample minima are per process, not aggregated
+across replicas. With the defaults:</p>
+<ul>
+<li><strong>Decrease</strong> the share by 20% when more than 10% of the window’s completed
+samples breach.</li>
+<li><strong>Hold</strong> while the breach rate is above 3% and at most 10%.</li>
+<li><strong>Increase</strong> by five percentage points once the rate has stayed at or below 3%
+for the 30-second dwell, and again each dwell while it stays there.</li>
+<li><strong>Idle recovery</strong> adds a step for each five minutes the pool goes without the
+20 samples needed to judge, so a pool that sees little traffic after an
+incident climbs back instead of staying degraded until a restart.</li>
+<li>The share never drops below 0.05, so real traffic keeps measuring the
+preferred provider. There are no synthetic probes.</li>
+</ul>
+<p>Override <code>fallback.aimd</code> on a native onwards priority pool, or the top-level
+<code>aimd</code> field when creating/updating a dwctl priority composite. An override object
+replaces the prior object; omitted object members use the defaults above. For an
+enabled override, set an explicit <code>first_token_timeout_ms</code>: either <code>0</code> to disable
+that deadline, or at least the latency budget. An absent AIMD override inherits
+the controller defaults and permits an inherited deadline. If that inherited
+deadline is shorter than the budget, its censored result is <strong>unknown</strong>, not a
+budget breach. The controller never silently lengthens a configured deadline.</p>
+<p>Dwctl PATCH semantics: omitted fields are unchanged; <code>aimd: null</code> restores the
+default controller; <code>aimd: {"enabled": false}</code> disables it. A null
+<code>first_token_timeout_ms</code> restores deadline inheritance. Overrides appear under
+<code>fallback</code> in model responses; null means inherited defaults, not disabled.
+The dashboard has no AIMD editor; use the model API for overrides and opt-out.</p>
+<p>Only strict-mode <code>stream: true</code> requests without the configured timeout-exempt
+header use the share or contribute observations. Single-provider and weighted-selection pools, and pools without enabled fallback,
+are inert. Eligible preferred attempts at any position in the retry cascade,
+including the final attempt, can contribute; alternate attempts never do.
+Nonstrict/nonstreaming/exempt traffic uses ordinary selection even when the
+pool has a demoted share. Each preferred attempt ends as one of:</p>
+<ul>
+<li><strong>healthy:</strong> its first non-sentinel data frame arrived within the budget;</li>
+<li><strong>breach:</strong> that frame arrived after the budget, the first-token deadline
+expired at or after the budget, or the provider answered with a status listed
+in <code>overload_statuses</code>, either on the response line or embedded in a 2xx
+stream. A provider shedding load is the clearest overload signal there is;</li>
+<li><strong>unknown:</strong> anything else — a shorter inherited deadline, other upstream
+errors, network errors and provider request timeouts, non-SSE responses,
+empty or DONE-only streams, and cancellation.</li>
+</ul>
+<p>Unknown outcomes are excluded from the breach rate. They count as neither healthy
+nor a breach, and they never block a decision.</p>
+<p>Controller observations inspect the already parsed strict SSE stream, including
+content arriving after the lead peek’s event/time caps. They do not add buffering,
+change bytes, or move the failover deadline. The exported first-token histogram
+still has its documented lead-peek coverage; it is not the controller’s
+denominator. No token-content parsing is added: the first non-sentinel data frame
+can still be metadata. A stream that never produces data and has no armed failover
+deadline remains unknown until it ends or is cancelled. Latency is measured when
+the gateway polls the frame, so gateway scheduling or downstream backpressure
+can contribute; it is not a measurement of backend execution time alone.</p>
+<p>The window holds up to <code>window_samples</code> completed healthy/breach outcomes, and
+decisions need at least <code>min_samples</code>. Attempts still in flight never hold a
+decision back, and a full window keeps admitting samples, so the controller keeps
+deciding under sustained concurrency. A decrease clears the window and starts a
+new generation: attempts that began at the old share are ignored when they
+complete. An increase keeps the window, so a window that is still healthy supports
+the next step one dwell later. Updates are constant-time under a shared pool
+mutex, and each process controls its own share independently.</p>
+<p>Reloads keep a controller when its AIMD parameters, explicit deadline and
+preferred provider identity (URL, key, upstream model) are unchanged. When a pool
+is still configured for AIMD but drops to a single provider — for example because
+an autoscaler disabled the preferred provider — its controller is <strong>parked</strong>
+rather than discarded. It resumes with its learned share when a later reload
+restores the same preferred provider, and idle recovery credits the time it spent
+parked. Changing the settings, replacing or reordering the preferred provider, or
+opting out retires the controller, and its successor starts at 1.0. Cloned request
+pools share state; process restarts reset it.</p>
+<p>Validation bounds: budget 1–3,600,000 ms; dwell 1–86,400,000 ms; idle recovery
+0–86,400,000 ms (<code>0</code> disables it); <code>2 &lt;= min_samples &lt;= window_samples &lt;= 100000</code>;
+target in <code>[0,1)</code> and <code>0 &lt;= recovery_breach_rate &lt;= breach_rate_target</code>; decay in
+<code>(0,1)</code>; step and floor in <code>(0,1]</code>; at most 32 <code>overload_statuses</code>, each 400–599.
+Choose windows and dwell for sample volume across individual gateway replicas,
+including traffic remaining at the floor.</p>
+<h3 id="realtime-only-failover-statuses-1"><a class="header" href="#realtime-only-failover-statuses-1">Realtime-only failover statuses</a></h3>
+<p>Separately from the controller, a pool’s <code>fallback.realtime_on_status</code> lists
+upstream statuses that fail a <strong>realtime</strong> request over to the next provider, on
+top of <code>on_status</code>. Requests carrying the exempt header keep the upstream response
+and retry on their own terms. Dwctl stores this per model as
+<code>fallback_realtime_on_status</code> (the dashboard’s “Overloaded (529, realtime only)”
+switch); new composite models default to <code>[529]</code>. Whether or not a status fails
+over, a listed overload status from the preferred provider still counts as a
+controller breach.</p>
+<p>Monitor client latency, errors, preferred-first share, adjustment rate and alternate
+spend after deployment. A low share is an indicator of capacity shortfall, not proof.
+Disable with <code>aimd: {"enabled": false}</code> to restore ordinary priority selection for
+new requests after the routing configuration reloads.</p>
+<h2 id="problem"><a class="header" href="#problem">Problem</a></h2>
+<p><code>first_token_timeout_ms</code> bounds how long a streamed attempt may go without
+producing its first frame, then fails over. It is a good hang detector and a
+poor latency control, because every firing is a <em>tax</em>: the client waits the
+full deadline on the first provider and then waits again for the second.</p>
+<p>That cost is acceptable when the first provider is broken. It is not acceptable
+when the first provider is merely slow, which is the common case for a
+self-hosted upstream whose time-to-first-token is <strong>load-dependent</strong>:</p>
+<ul>
+<li>Under load, first-token latency rises. A deadline chosen to catch stalls
+starts catching the ordinary upper tail instead.</li>
+<li>Each failover then adds the whole deadline to a request that would have
+completed shortly after it.</li>
+<li>The result is a cluster of client latencies just above the deadline — caused
+by the mitigation rather than the upstream.</li>
+</ul>
+<p>Raising the deadline removes the manufactured cluster but abandons the slow
+tail. Lowering it converts more ordinary requests into double-waits. There is
+no good value, because a per-request deadline can only ever react <em>after</em>
+paying its own cost.</p>
+<h2 id="why-a-binary-circuit-breaker-is-not-enough"><a class="header" href="#why-a-binary-circuit-breaker-is-not-enough">Why a binary circuit breaker is not enough</a></h2>
+<p>The obvious fix is a circuit breaker: watch first-token latency, and when it
+degrades, send traffic to the next provider instead of paying the deadline per
+request. That removes the per-request tax — the cost collapses from “every
+affected request” to “one probe per interval”.</p>
+<p>But a naive breaker oscillates when the upstream’s latency is load-dependent:</p>
+<ol>
+<li>Latency degrades under full load; the breaker opens.</li>
+<li>All traffic moves away, so the upstream goes idle.</li>
+<li>A probe arrives at an idle upstream and is fast, so the breaker closes.</li>
+<li>Full load returns, latency degrades, and the breaker opens again.</li>
+</ol>
+<p>The measurement taken at trickle load does not predict behaviour at full load,
+so the breaker hunts forever. This is not a tuning problem: the stable answer
+is usually a <em>split</em> — the upstream serves the share it can serve within
+budget, and the remainder goes elsewhere — and a two-position control cannot
+express a split.</p>
+<h2 id="design-a-controlled-share"><a class="header" href="#design-a-controlled-share">Design: a controlled share</a></h2>
+<p>Replace the binary open/closed state with a <strong>share</strong> <code>f ∈ [0, 1]</code>: the
+fraction of eligible requests for which the preferred provider is tried first.</p>
+<h3 id="the-control-signal-is-a-rate-not-an-event"><a class="header" href="#the-control-signal-is-a-rate-not-an-event">The control signal is a rate, not an event</a></h3>
+<p>A single slow request must not move the share. Any realistic first-token
+distribution has a tail, so at <em>every</em> sustainable share some requests exceed
+any fixed budget. If each breach triggered a decrease, the share would decay to
+its floor regardless of actual capacity, and it would decay faster at higher
+request volumes — making the control a function of traffic rather than of
+service quality.</p>
+<p>The controller therefore targets a <strong>breach rate against a latency budget</strong>,
+which is a statement of intent that can actually be met:</p>
+<ul>
+<li>A <strong>breach</strong> is an attempt whose first token did not arrive within
+<code>latency_budget_ms</code>, or whose provider answered with an overload status.</li>
+<li>Over a sliding window of at least <code>min_samples</code> completed observations,
+compute the observed breach rate.</li>
+<li>If it exceeds <code>breach_rate_target</code>, decrease: <code>f *= share_decay</code>.</li>
+<li>If it has stayed at or below <code>recovery_breach_rate</code> for <code>dwell_ms</code>, increase:
+<code>f += share_step</code>.</li>
+<li>Between the two, hold.</li>
+</ul>
+<p>The gap between the thresholds is hysteresis. A single threshold judged on a
+small sample decreases on noise: at a true breach rate exactly on a 5% target,
+50 samples exceed it about half the time. Separating “clearly overloaded” from
+“clearly healthy” lets the controller decide on smaller windows without hunting.</p>
+<p>Decrease fast, increase slowly. The asymmetry is intended to reduce oscillation
+and approach the largest share whose breach rate stays within the band.</p>
+<p>A decrease clears the window: samples taken at the old share say nothing about
+the new one, and a stale overloaded window must not trigger a second decrease.
+An increase keeps the window, because a window that is still healthy after a
+step is evidence for the next step too. Each adjustment is still followed by a
+dwell before the next, so every increase is re-measured at the higher share
+before another is allowed.</p>
+<h3 id="properties-worth-preserving"><a class="header" href="#properties-worth-preserving">Properties worth preserving</a></h3>
+<ul>
+<li><strong>Never remove a provider from the pool.</strong> <code>f</code> biases which provider is tried
+<em>first</em>. A demoted provider is still reachable, and existing failover
+semantics are untouched.</li>
+<li><strong>Keep a floor on <code>f</code>.</strong> A small non-zero share preserves a live measurement
+of the preferred provider, so recovery is observed from real traffic rather
+than synthetic probes. This matters more than it looks — see the scoping rule
+below, which makes preferred-provider samples the <em>only</em> control input.</li>
+<li><strong>Disabled means today’s behaviour.</strong> With the controller off, selection and
+failover behave exactly as they do now.</li>
+</ul>
+<h2 id="where-it-hooks-into-the-code"><a class="header" href="#where-it-hooks-into-the-code">Where it hooks into the code</a></h2>
+<h3 id="two-kinds-of-observation"><a class="header" href="#two-kinds-of-observation">Two kinds of observation</a></h3>
+<p>The controller needs two distinct inputs, and conflating them would corrupt it:</p>
+<ul>
+<li>An <strong>uncensored sample</strong> — an observed first-token latency.</li>
+<li>A <strong>breach</strong> — the deadline expired. This establishes only that first-token
+latency exceeded the deadline, a censored lower bound. It is <em>not</em> a latency
+measurement and must never be recorded as one; feeding the deadline value
+into a latency histogram would bias every statistic drawn from it.</li>
+</ul>
+<p>Both feed the breach-rate calculation. Only uncensored samples feed the latency
+histogram.</p>
+<p>The implemented breach counter counts <strong>failover deadline</strong> expiries. The
+controller’s latency budget is a separate threshold: a timeout earlier than the
+budget cannot establish a budget breach. Controller configuration must therefore
+require any armed failover deadline to be at least the latency budget. A slow
+observed frame can establish a budget breach without firing the failover
+deadline. Neither outcome may count twice in the controller’s denominator.</p>
+<p>The exported observation metrics are not sufficient controller input: even
+strict streams can outlast the existing peek’s event or time limits and be
+forwarded unobserved. The controller therefore observes eligible frames after the peek and tracks
+unknown outcomes explicitly, rather than counting them as healthy or estimating
+a rate from the exported histogram.</p>
+<h3 id="only-the-preferred-providers-attempts-are-control-input"><a class="header" href="#only-the-preferred-providers-attempts-are-control-input">Only the preferred provider’s attempts are control input</a></h3>
+<p>Once <code>1 - f</code> of traffic is being sent to alternates, those alternates are also
+producing first-token observations. They must <strong>not</strong> update <code>f</code>. A slow
+alternate would otherwise demote a healthy preferred provider, and a fast
+alternate would ramp up a struggling one — in both cases the controller would
+be steering on a signal from the wrong upstream.</p>
+<p>Observations are therefore attributed to the provider actually attempted, and
+only attempts against the preferred provider adjust the share. Observations
+from alternates are still exported, because they are useful for comparing
+providers, but they are inert as control input.</p>
+<h3 id="where-an-uncensored-sample-can-be-taken"><a class="header" href="#where-an-uncensored-sample-can-be-taken">Where an uncensored sample can be taken</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Site</th><th>What it establishes</th><th>Available for</th></tr>
+</thead>
+<tbody>
+<tr><td>Response headers arrive</td><td>Headers only — not a first token</td><td>All responses</td></tr>
+<tr><td>Lead-frame read (<code>read_lead_frames</code>)</td><td>First decisive SSE frame</td><td>Strict-mode 2xx SSE only</td></tr>
+<tr><td>Deadline expiry</td><td>Breach (censored)</td><td>Wherever the deadline is armed</td></tr>
+</tbody>
+</table>
+</div>
+<p>Header arrival is <strong>not</strong> a first-token sample. For a streamed response the
+headers can arrive long before the first token, so it cannot stand in for one.</p>
+<p>The lead-frame read is where the exported histogram observes first frames, and
+it is gated: the enclosing branch requires <code>(200..300).contains(&amp;status) &amp;&amp; state.targets.strict_mode</code>. Non-strict SSE is forwarded without a lead-frame
+peek, deliberately — the pass-through path avoids forcing buffering and SSE
+re-framing onto streams that would otherwise stream straight through.</p>
+<p>Consequences to accept explicitly:</p>
+<ul>
+<li>The first-token histogram is populated <strong>only for strict-mode SSE traffic</strong>.
+For non-strict traffic there are no uncensored samples, so a controller there
+would have breaches and nothing else, and could never ramp back up.</li>
+<li>Extending coverage to non-strict traffic needs a pass-through-safe observer
+that timestamps the first <code>data:</code> frame <strong>without</strong> re-framing or buffering
+the stream, and that ignores keep-alive comments. That is a separate opt-in
+step, not a free extension.</li>
+</ul>
+<h3 id="what-counts-as-a-first-token"><a class="header" href="#what-counts-as-a-first-token">What counts as a first token</a></h3>
+<p><code>classify_sse_event</code> distinguishes <code>Data</code> from the <code>[DONE]</code> sentinel’s <code>Done</code>
+variant. <code>read_lead_frames</code> sets <code>saw_data</code> for both, preserving the existing
+non-empty verdict, but sets <code>saw_content</code> only for <code>Data</code>. The histogram uses
+<code>saw_content</code>, so <code>[DONE]</code>-only streams neither produce samples nor become
+retryable empty responses. Keep-alive comments do not set either flag.</p>
+<p>A sample measures the first non-sentinel data frame, which may contain metadata
+rather than generated text. Observing literal token content is not implemented.</p>
+<h3 id="decision-scoped-to-the-priority-strategy"><a class="header" href="#decision-scoped-to-the-priority-strategy">Decision: scoped to the priority strategy</a></h3>
+<p>Provider selection lives in <code>load_balancer.rs</code>: <code>select_iter</code> yields providers
+lazily, and <code>select_excluding</code> dispatches to <code>select_priority</code> (definition
+order, first available) or <code>select_least_connections</code> (lowest <code>active/weight</code>,
+weighted-random tiebreak).</p>
+<p><strong>The controller is defined for <code>LoadBalanceStrategy::Priority</code> only.</strong> Under
+<code>Priority</code> the preferred provider is unambiguous — first in definition order —
+and skipping it genuinely hands the first attempt to the next provider.</p>
+<p><code>WeightedRandom</code> is out of scope, for two concrete reasons:</p>
+<ul>
+<li>Leaving the preferred provider <em>eligible</em> does not make it <em>first</em>.
+<code>select_least_connections</code> ranks by lowest <code>active/weight</code> and consults
+weights only to break ties, so the realised preferred-first rate would sit
+below <code>f</code> by an amount that varies with load. Folding <code>f</code> into weights does
+not fix this — weights there are a least-connections normaliser, not a
+proportional splitter.</li>
+<li>Seeding the shared exclusion set is unsafe. <code>SelectIter::next</code> only clears
+exclusions when <code>select_excluding</code> returns <code>None</code>, so while any alternate
+remains selectable a seeded exclusion persists and the preferred provider is
+unreachable for the rest of that request.</li>
+</ul>
+<p>The bias must therefore be a <strong>first-attempt-only choice</strong>, expressed as an
+explicit override of the first provider rather than by mutating the exclusion
+set: with probability <code>1 - f</code>, begin at the next provider, then let subsequent
+attempts proceed exactly as they do today, with the preferred provider still
+reachable. Supporting <code>WeightedRandom</code> would require that override to carry a
+provider identity into a freshly initialised iterator, and is deferred.</p>
+<h3 id="state-and-lifetime"><a class="header" href="#state-and-lifetime">State and lifetime</a></h3>
+<p><code>ProviderPool</code> is cloned per request out of the <code>Targets</code> map, and its fields
+are plain values, so shared mutable state must sit behind an <code>Arc</code> — exactly as
+<code>Provider</code>’s active-connection counter already does.</p>
+<p>Config reloads rebuild pools. The watcher calls <code>adopt_provider_state</code> on the new
+pool before inserting it, which carries live state across the reload.</p>
+<p>Controller state is carried the same way, but <strong>not unconditionally</strong>. A single
+pool-level share has no per-provider matching, so adopting blindly would apply a
+share learned about one upstream to whatever now sits first in definition order.
+Adoption therefore requires the same preferred provider identity, AIMD
+parameters and explicit deadline.</p>
+<p>A pool can also lose eligibility without its configuration changing: an
+autoscaler disabling a self-hosted preferred provider leaves one provider. The
+controller is parked in that pool, carried through further reloads, and resumed
+when the same preferred provider returns. Retiring it instead would reset the
+share every time capacity is scaled down and back up, which for a frequently
+scaled model means the controller never keeps what it learned.</p>
+<h2 id="configuration-5"><a class="header" href="#configuration-5">Configuration</a></h2>
+<p>Configure <code>FallbackConfig.aimd</code> alongside <code>first_token_timeout_ms</code>. AIMD defaults are applied to eligible pools; model/pool overrides use these fields:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>latency_budget_ms</code></td><td>First-token latency defining a breach</td></tr>
+<tr><td><code>breach_rate_target</code></td><td>Breach rate above which the share decreases</td></tr>
+<tr><td><code>recovery_breach_rate</code></td><td>Breach rate at or below which the share may increase</td></tr>
+<tr><td><code>window_samples</code></td><td>Completed outcomes over which the rate is measured</td></tr>
+<tr><td><code>min_samples</code></td><td>Completed outcomes required before a latency-driven decision</td></tr>
+<tr><td><code>share_step</code></td><td>Additive increase per healthy dwell or idle interval</td></tr>
+<tr><td><code>share_decay</code></td><td>Multiplicative decrease when the rate is exceeded</td></tr>
+<tr><td><code>share_floor</code></td><td>Minimum share retained for measurement</td></tr>
+<tr><td><code>dwell_ms</code></td><td>Minimum time between adjustments, and healthy time before an increase</td></tr>
+<tr><td><code>idle_recovery_ms</code></td><td>Interval that earns a step while samples are too few to judge; <code>0</code> disables</td></tr>
+<tr><td><code>overload_statuses</code></td><td>Upstream error statuses from the preferred provider counted as breaches</td></tr>
+</tbody>
+</table>
+</div>
+<p>Dwell and window size matter more than they look: a first-token observation
+only exists once the attempt produces its first token or breaches, so decisions
+lag the traffic that caused them. And because only preferred-provider attempts
+are control input, a low share yields observations slowly — which is what the
+share floor and idle recovery protect.</p>
+<h3 id="per-model-values"><a class="header" href="#per-model-values">Per-model values</a></h3>
+<p>Dwctl stores <code>first_token_timeout_ms</code> and nullable JSONB <code>aimd</code> on deployed
+models. Create/update/read and both standard/composite sync paths carry them.
+AIMD is accepted by the API only on priority composites with fallback enabled.
+Rows with null overrides use the defaults above, so default changes apply to them
+on the next routing reload; stored overrides keep their values, and members they
+omit use the defaults.</p>
+<h2 id="observability"><a class="header" href="#observability">Observability</a></h2>
+<p>The metrics recorder deliberately runs with idle-timeout and eviction
+<strong>disabled</strong>, because the autoscaler reads an absent <code>onwards_model_inflight</code>
+series as “genuinely zero in-flight” and evicting a long-lived stream’s gauge
+would tear a worker down mid-stream. Every label combination therefore persists
+for the lifetime of the process, so every label must be bounded by
+configuration rather than by traffic.</p>
+<p>That rules out provider URLs as labels. It does <strong>not</strong> allow alias-only labels
+either: a composite alias can carry several named <code>ProviderPool</code>s, whose
+independent controllers would otherwise write the same series and aggregate
+unrelated observations.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Metric</th><th>Type</th><th>Labels</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onwards_provider_share</code></td><td>gauge</td><td>model, pool</td></tr>
+<tr><td><code>onwards_share_adjustments_total</code></td><td>counter</td><td>model, pool, direction</td></tr>
+<tr><td><code>onwards_aimd_active</code></td><td>gauge</td><td>model, pool</td></tr>
+<tr><td><code>onwards_aimd_window_samples</code></td><td>gauge</td><td>model, pool</td></tr>
+<tr><td><code>onwards_aimd_window_breach_rate</code></td><td>gauge</td><td>model, pool</td></tr>
+<tr><td><code>onwards_aimd_in_flight</code></td><td>gauge</td><td>model, pool</td></tr>
+<tr><td><code>onwards_aimd_unknown_total</code></td><td>counter</td><td>model, pool</td></tr>
+<tr><td><code>onwards_aimd_overload_breaches_total</code></td><td>counter</td><td>model, pool, status</td></tr>
+<tr><td><code>onwards_first_token_seconds</code></td><td>histogram</td><td>model, pool, role</td></tr>
+<tr><td><code>onwards_first_token_breaches_total</code></td><td>counter</td><td>model, pool, role</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>model</code> is the alias, matching the existing <code>onwards_model_inflight{model}</code>
+convention. <code>pool</code> is the resolved pool name, bounded by configuration. <code>role</code>
+is <code>preferred</code> or <code>alternate</code>, and <code>status</code> is bounded by <code>overload_statuses</code>.
+The controller series carry no <code>role</code>, since one controller governs one pool.</p>
+<p><code>onwards_first_token_seconds</code> has real histogram buckets, including an exact
+10-second edge, in both the onwards recorder and dwctl’s; without them it would
+render as a per-process summary whose quantiles cannot be aggregated across
+replicas. Embedders installing their own recorder can reuse
+<code>onwards::FIRST_TOKEN_SECONDS_BUCKETS</code>.</p>
+<h3 id="reading-the-share"><a class="header" href="#reading-the-share">Reading the share</a></h3>
+<p>A share that settles well below 1.0 is an <strong>indicator</strong> of capacity shortfall,
+not proof of it. The controller’s inputs are classified to keep it meaningful:</p>
+<ul>
+<li>Slow first frames, deadline expiries at or after the budget, and overload
+statuses are breaches — each says the preferred provider could not serve the
+request in time.</li>
+<li>Other failures — connection errors, non-overload error statuses, cancellations
+— are unknown and excluded, so an outage of a different kind does not read as a
+capacity limit.</li>
+</ul>
+<p>Use the window gauges to tell a healthy steady state from one that has too little
+signal. A share at 1.0 with a low <code>onwards_aimd_window_samples</code> and a rising
+<code>onwards_aimd_unknown_total</code> means the controller cannot see enough outcomes to
+judge, not that the provider is healthy. <code>onwards_aimd_window_breach_rate</code> shows
+where the pool sits relative to the two thresholds.</p>
+<p>Named continuation pools keep their deterministic failover order and explicitly opt out of AIMD.
+Catalog provisioning preserves API overrides while routing remains compatible, and clears enabled
+AIMD overrides when the catalog changes to weighted routing or disables fallback.</p>
+<p>The controller series are updated by eligible requests and observations.
+<code>onwards_aimd_active</code> drops to 0 when a controller is parked or retired. As with
+the other non-evicting metrics, a disabled or idle pool retains its last published
+share; read it together with <code>onwards_aimd_active</code> and recent adjustment activity.</p>
+<h2 id="validation"><a class="header" href="#validation">Validation</a></h2>
+<p>Deterministic controller tests cover the hysteresis band, dwell, fresh generations
+after decreases, window retention after increases, idle recovery, parking and
+resumption, unknown exclusion, decisions with attempts in flight, overload
+statuses, share limits and a load-dependent capacity simulation. Selection tests
+cover alternate-first cascades, concurrency guards, reload adoption and parking
+across a disabled preferred provider. HTTP tests cover late frames, censored
+deadlines, overload statuses from the preferred provider, realtime-only failover
+statuses, exempt/nonstrict traffic, byte preservation and upstream errors.
+Database/API tests cover round trips, merged PATCH validation, clearing and
+onwards sync.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-c22b7243.js"></script>
+
+        <!-- Custom JS scripts -->
+
+        <script>
+        window.addEventListener('load', function() {
+            window.setTimeout(window.print, 100);
+        });
+        </script>
+
+
+    </div>
+    </body>
+</html>

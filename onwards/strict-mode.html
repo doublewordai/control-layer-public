@@ -1,0 +1,563 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Strict Mode - Onwards</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="Documentation for the Onwards AI Gateway">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-0392ca55.css">
+        <link rel="stylesheet" href="css/chrome-fc474251.css">
+        <link rel="stylesheet" href="css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-330314c0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-8a580ccc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Onwards</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/doublewordai/control-layer-public" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/doublewordai/control-layer-public/edit/main/onwards/docs/src/strict-mode.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <span class=fa-svg id="git-edit-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M421.7 220.3l-11.3 11.3-22.6 22.6-205 205c-6.6 6.6-14.8 11.5-23.8 14.1L30.8 511c-8.4 2.5-17.5 .2-23.7-6.1S-1.5 489.7 1 481.2L38.7 353.1c2.6-9 7.5-17.2 14.1-23.8l205-205 22.6-22.6 11.3-11.3 33.9 33.9 62.1 62.1 33.9 33.9zM96 353.9l-9.3 9.3c-.9 .9-1.6 2.1-2 3.4l-25.3 86 86-25.3c1.3-.4 2.5-1.1 3.4-2l9.3-9.3H112c-8.8 0-16-7.2-16-16V353.9zM453.3 19.3l39.4 39.4c25 25 25 65.5 0 90.5l-14.5 14.5-22.6 22.6-11.3 11.3-33.9-33.9-62.1-62.1L314.3 67.7l11.3-11.3 22.6-22.6 14.5-14.5c25-25 65.5-25 90.5 0z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="strict-mode"><a class="header" href="#strict-mode">Strict Mode</a></h1>
+<p>Strict mode provides enhanced security and API compliance by using typed request/response handlers instead of the default wildcard passthrough router. This feature:</p>
+<ul>
+<li><strong>Validates all requests</strong> against OpenAI API schemas before forwarding</li>
+<li><strong>Sanitizes all responses</strong> by removing third-party provider metadata</li>
+<li><strong>Standardizes error messages</strong> to prevent information leakage</li>
+<li><strong>Ensures model field consistency</strong> between requests and responses</li>
+<li><strong>Supports streaming and non-streaming</strong> for all endpoints</li>
+</ul>
+<p>This is useful when you need guaranteed API compatibility, security hardening, or protection against third-party response variations.</p>
+<h2 id="enabling-strict-mode"><a class="header" href="#enabling-strict-mode">Enabling strict mode</a></h2>
+<p>Strict mode is a <strong>global configuration</strong> that applies to all targets in your gateway. Add <code>strict_mode: true</code> at the top level of your configuration (not inside individual targets).</p>
+<pre><code class="language-json">{
+  "strict_mode": true,
+  "targets": {
+    "gpt-4": {
+      "url": "https://api.openai.com",
+      "onwards_key": "sk-openai-key"
+    },
+    "claude": {
+      "url": "https://api.anthropic.com",
+      "onwards_key": "sk-ant-key"
+    }
+  }
+}
+</code></pre>
+<p>When enabled, all requests to all targets will use strict mode validation and sanitization.</p>
+<h2 id="how-it-works"><a class="header" href="#how-it-works">How it works</a></h2>
+<p>When <code>strict_mode: true</code> is enabled:</p>
+<ol>
+<li><strong>Request validation</strong>: Incoming requests are deserialized through OpenAI schemas. Invalid requests receive immediate <code>400 Bad Request</code> errors with clear messages.</li>
+<li><strong>Response sanitization</strong>: Third-party responses are deserialized (automatically dropping unknown fields). If deserialization fails, a standard error is returned - malformed responses are never passed through. The model field is rewritten to match the original request, then re-serialized as clean OpenAI responses with correct Content-Length headers.</li>
+<li><strong>Error standardization</strong>: Third-party errors are logged internally but never forwarded to clients. Clients receive standardized OpenAI-format errors based only on HTTP status codes.</li>
+<li><strong>Streaming support</strong>: SSE streams are parsed line-by-line to handle multi-line data events and strip comment lines, each chunk is sanitized, and re-emitted as clean events.</li>
+</ol>
+<h2 id="security-benefits"><a class="header" href="#security-benefits">Security benefits</a></h2>
+<p><strong>Prevents information leakage:</strong></p>
+<ul>
+<li>Third-party stack traces, database errors, and debug information are never exposed</li>
+<li>Error responses contain only standard HTTP status codes and generic messages</li>
+<li>No provider-specific metadata (trace IDs, internal IDs, costs) reaches clients</li>
+<li>Malformed provider responses fail closed with standard errors (never leaked)</li>
+<li>SSE comment lines stripped to prevent metadata leakage in streaming responses</li>
+</ul>
+<p><strong>Ensures consistency:</strong></p>
+<ul>
+<li>Responses always match OpenAI’s API format exactly</li>
+<li>The <code>model</code> field always reflects what the client requested, not what the provider returned</li>
+<li>Extra fields like <code>provider</code>, <code>cost</code>, <code>trace_id</code> are automatically dropped</li>
+</ul>
+<p><strong>Fast failure:</strong></p>
+<ul>
+<li>Invalid requests fail immediately with clear, actionable error messages</li>
+<li>No wasted upstream requests for malformed input</li>
+<li>Reduces debugging time for integration issues</li>
+</ul>
+<h2 id="error-standardization"><a class="header" href="#error-standardization">Error standardization</a></h2>
+<p>When strict mode is enabled, all error responses follow OpenAI’s error format exactly:</p>
+<pre><code class="language-json">{
+  "error": {
+    "message": "Invalid request",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": null
+  }
+}
+</code></pre>
+<p><strong>Status code mapping:</strong></p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>HTTP Status</th><th>Error Type</th><th>Message</th></tr>
+</thead>
+<tbody>
+<tr><td>400</td><td><code>invalid_request_error</code></td><td>Invalid request</td></tr>
+<tr><td>401</td><td><code>authentication_error</code></td><td>Authentication failed</td></tr>
+<tr><td>403</td><td><code>permission_error</code></td><td>Permission denied</td></tr>
+<tr><td>404</td><td><code>not_found_error</code></td><td>Not found</td></tr>
+<tr><td>429</td><td><code>rate_limit_error</code></td><td>Rate limit exceeded</td></tr>
+<tr><td>500</td><td><code>api_error</code></td><td>Internal server error</td></tr>
+<tr><td>502</td><td><code>api_error</code></td><td>Bad gateway</td></tr>
+<tr><td>503</td><td><code>api_error</code></td><td>Service unavailable</td></tr>
+</tbody>
+</table>
+</div>
+<p>For <strong>untrusted</strong> upstreams, account-class status codes are remapped <em>before</em> this table is applied — see <a href="#account-class-status-code-masking">Account-class status code masking</a>.</p>
+<p>Third-party error details are always logged server-side but never sent to clients.</p>
+<h2 id="account-class-status-code-masking"><a class="header" href="#account-class-status-code-masking">Account-class status code masking</a></h2>
+<p>Untrusted providers can return status codes that describe the <em>operator’s</em> relationship with the provider — not the <em>caller’s</em> relationship with onwards. Surfacing those would let callers probe the operator’s account state. Onwards rewrites:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Upstream status</th><th>Surfaced as</th><th>Rationale</th></tr>
+</thead>
+<tbody>
+<tr><td><code>401 Unauthorized</code></td><td><code>502 Bad Gateway</code></td><td>The caller’s auth is fine; ours isn’t — don’t expose that</td></tr>
+<tr><td><code>402 Payment Required</code></td><td><code>502 Bad Gateway</code></td><td>Provider billing state is internal</td></tr>
+<tr><td><code>403 Forbidden</code></td><td><code>502 Bad Gateway</code></td><td>Permission failures are operator-scoped</td></tr>
+<tr><td><code>451 Unavailable For Legal Reasons</code></td><td><code>502 Bad Gateway</code></td><td>Jurisdictional restrictions are operator-scoped</td></tr>
+<tr><td><code>408 Request Timeout</code></td><td><code>504 Gateway Timeout</code></td><td>Upstream timeouts are gateway timeouts from the caller’s view</td></tr>
+</tbody>
+</table>
+</div>
+<p>User-facing codes (<code>400</code>, <code>404</code>, <code>413</code>, <code>422</code>, <code>429</code>) pass through unchanged — they’re real signal about the caller’s request and downstream retry logic depends on seeing them.</p>
+<p>For untrusted providers, the embedded error’s <code>code</code> is read whether the provider encodes it as a number (<code>429</code>), a numeric string (<code>"429"</code>), or a named string — the rate-limit family (<code>rate_limit</code>, <code>rate_limit_error</code>, <code>rate_limit_exceeded</code>) maps to <code>429</code> so retry semantics survive, and unrecognized names fall back to <code>500</code>. The resulting code is then masked per the table above.</p>
+<p>Masking is applied to both non-streaming error responses (where the upstream status is the outer HTTP status) and to embedded <code>error.code</code> values in SSE streams (so a downstream reassembler that reclassifies on the embedded code surfaces the masked code as the HTTP status). Trusted targets bypass masking entirely.</p>
+<h2 id="errors-embedded-in-2xx-sse-streams"><a class="header" href="#errors-embedded-in-2xx-sse-streams">Errors embedded in 2xx SSE streams</a></h2>
+<p>Some providers return <code>HTTP 200 OK</code> and start an SSE stream even when the <em>upstream</em> of the upstream has failed. The failure surfaces as a chunk with shape:</p>
+<pre><code class="language-text">data: {"id":"...","object":"chat.completion.chunk","choices":[],"error":{"code":429,"message":"..."}}
+</code></pre>
+<p>The naive strict deserializer would parse this as a valid (empty) chunk and silently drop the <code>error</code> field, leaving a downstream stream reassembler with no completion content and no signal that anything went wrong.</p>
+<p>Onwards detects the embedded <code>error</code> envelope <em>before</em> strict deserialization and forwards it as a stand-alone event:</p>
+<pre><code class="language-text">data: {"error":{"message":"Rate limit exceeded","type":"rate_limit_error","param":null,"code":429}}
+</code></pre>
+<p>The chunk wrapper is stripped so the emitted SSE data line begins with <code>{"error"</code> — that prefix is what the <code>fusillade</code> reassembler in this workspace matches on to reclassify the response from HTTP 200 to the embedded <code>code</code>. End-to-end, an upstream-of-upstream 429 becomes a real HTTP 429 to the client, with retry semantics intact.</p>
+<p>This applies to both bare error chunks and chunks that carry completion fields alongside the error. Untrusted upstreams additionally have the embedded <code>error.code</code> masked (per the table above) and the prose replaced with a generic message; trusted targets forward the envelope verbatim.</p>
+<h2 id="streams-the-upstream-breaks-off"><a class="header" href="#streams-the-upstream-breaks-off">Streams the upstream breaks off</a></h2>
+<p>A stream can also stop without any error from the upstream: the connection drops, an event is malformed or exceeds the SSE buffer limit, or the body ends without <code>[DONE]</code>. Strict mode never ends such a stream with a transport error or a quiet close. On chat completions, completions and Responses streams it sends one last event and closes the body normally:</p>
+<pre><code class="language-text">data: {"error":{"message":"The response stream was interrupted before it finished. Retry the request.","type":"api_error","param":null,"code":502}}
+</code></pre>
+<p>Official OpenAI SDKs raise this as an API error, and the batch reassembler reclassifies it as a retryable <code>502</code>. If every requested choice (<code>n</code>) had already finished, or the usage-only chunk that follows them had arrived, only the trailer was lost, and the stream ends with <code>data: [DONE]</code> instead. Usage on a content chunk (<code>continuous_usage_stats</code>) doesn’t count. The stream ends at its own <code>[DONE]</code>, an embedded error event, or a final Responses event; anything the upstream sends after that isn’t forwarded.</p>
+<h2 id="supported-endpoints"><a class="header" href="#supported-endpoints">Supported endpoints</a></h2>
+<p>Strict mode currently supports:</p>
+<ul>
+<li><code>/v1/chat/completions</code> (streaming and non-streaming) - Full sanitization</li>
+<li><code>/v1/completions</code> (streaming and non-streaming) - Full sanitization</li>
+<li><code>/v1/embeddings</code> - Full sanitization</li>
+<li><code>/v1/responses</code> (Open Responses API, streaming and non-streaming) - Full sanitization</li>
+<li><code>/v1/models</code> - Model listing (no sanitization needed)</li>
+</ul>
+<p>All supported endpoints include:</p>
+<ul>
+<li><strong>Request validation</strong> - Invalid requests fail immediately with clear error messages</li>
+<li><strong>Response sanitization</strong> - Third-party metadata automatically removed</li>
+<li><strong>Model field rewriting</strong> - Ensures consistency with client request</li>
+<li><strong>Error standardization</strong> - Third-party error details never exposed</li>
+</ul>
+<p>Requests to unsupported endpoints will return <code>404 Not Found</code> when strict mode is enabled.</p>
+<h2 id="parameters-not-every-backend-supports"><a class="header" href="#parameters-not-every-backend-supports">Parameters not every backend supports</a></h2>
+<p>Some chat parameters are engine extensions or options that not every backend behind a model can honour, for example <code>n</code> greater than 1, <code>logprobs</code>, <code>guided_json</code> or <code>min_tokens</code>. The full list, with the values that count as absent (such as <code>n: 1</code>, <code>logprobs: false</code> or <code>top_logprobs: 0</code>), is the chat catalog in <code>onwards::unsupported_params</code>. <code>chat_template_kwargs</code> isn’t in it: strict mode refuses that field outright and points to <code>reasoning_effort</code> instead.</p>
+<p>Legacy completions requests have their own, shorter catalog: <code>n</code> and <code>best_of</code> values other than 1 (normally greater than 1), <code>logprobs</code> and <code>prompt_logprobs</code>. On that surface <code>logprobs</code> is a count, and any count, including <code>0</code>, asks for log probabilities; only a missing or <code>null</code> value counts as absent.</p>
+<p>Strict mode checks every Chat Completions and legacy completions request against its surface’s catalog after schema validation (on chat, before reasoning validation):</p>
+<ul>
+<li>Each matching parameter increments <code>onwards_unsupported_params_total{param, model, traffic, action}</code>. <code>action</code> is <code>rejected</code>, <code>allowed</code> (on the reject list but allowed for this model) or <code>logged</code>. A <code>logged</code> request can still be refused by a later check, such as reasoning validation.</li>
+<li>The <code>onwards.request</code> trace span gets <code>onwards.unsupported_params</code>, the matching parameter names joined by commas, and <code>onwards.account</code> and <code>onwards.api_key_id</code> from the labels of the key the request presented, when it has them. Values and request bodies are never recorded.</li>
+<li>If any parameter is in the gateway’s reject list, the whole request gets a <code>400</code> with code <code>unsupported_parameter</code> naming the rejected parameters, for example <code>Unsupported parameter(s): `logprobs` </code>, and is not forwarded. A request whose flagged parameters are all outside the reject list is forwarded unchanged.</li>
+</ul>
+<p>The check covers Chat Completions requests, including Responses and Messages requests that an edge such as dwctl has translated into Chat Completions before they reach onwards, and legacy <code>/v1/completions</code> requests. Native <code>/v1/responses</code> requests are forwarded to an upstream that speaks the Responses API itself and aren’t checked.</p>
+<p>The reject list is empty by default, so the check only observes. Set it with <code>AppState::with_rejected_params</code>; in dwctl, use <code>onwards.rejected_params</code>. The list holds names, so a listed name is refused on every surface whose catalog has it: rejecting <code>logprobs</code> refuses <code>logprobs: true</code> on chat and any <code>logprobs</code> count on legacy completions. A name outside both catalogs is a configuration error.</p>
+<p>A model can be exempted from part of the reject list with <code>AppState::with_model_allowed_params</code> (in dwctl, <code>onwards.model_allowed_params</code>), keyed by model name. For names also present in the reject list, the listed parameters are forwarded for that model and remain refused for every other. A serving-class route (<code>model:&lt;class&gt;</code>, a target with <code>class_route_of</code>) is served by its model’s workers, so it takes its model’s exceptions; an entry keyed by a class route name is never used. Use it for a model whose every worker honours a parameter the rest of the fleet can’t. The same name check applies.</p>
+<h2 id="comparison-with-response-sanitization"><a class="header" href="#comparison-with-response-sanitization">Comparison with response sanitization</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Feature</th><th>Response Sanitization</th><th>Strict Mode</th></tr>
+</thead>
+<tbody>
+<tr><td>Request validation</td><td>✗ No</td><td>✓ Yes</td></tr>
+<tr><td>Response sanitization</td><td>✓ Yes</td><td>✓ Yes</td></tr>
+<tr><td>Error standardization</td><td>✗ No</td><td>✓ Yes</td></tr>
+<tr><td>Endpoint coverage</td><td><code>/v1/chat/completions</code> only</td><td>Chat, Embeddings, Responses, Models</td></tr>
+<tr><td>Router type</td><td>Wildcard passthrough</td><td>Typed handlers</td></tr>
+<tr><td>Use case</td><td>Simple response cleaning</td><td>Production security &amp; compliance</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Important:</strong> When strict mode is enabled globally, the per-target <code>sanitize_response</code> flag is automatically ignored. Strict mode handlers perform complete sanitization themselves, so enabling <code>sanitize_response: true</code> on individual targets has no effect and won’t cause double sanitization.</p>
+<p><strong>When to use strict mode:</strong></p>
+<ul>
+<li>Production deployments requiring security hardening</li>
+<li>Compliance requirements around error message content</li>
+<li>Multi-provider setups needing guaranteed response consistency</li>
+<li>Applications that need request validation before forwarding</li>
+</ul>
+<p><strong>When to use response sanitization:</strong></p>
+<ul>
+<li>Simple use cases where you only need response cleaning</li>
+<li>Non-security-critical deployments</li>
+<li>Maximum flexibility with endpoint coverage</li>
+</ul>
+<h2 id="trusted-providers"><a class="header" href="#trusted-providers">Trusted Providers</a></h2>
+<p>In strict mode, you can mark providers as trusted to bypass error sanitization while keeping success response sanitization. This is useful when you have providers you fully control (e.g., your own OpenAI account) and want their detailed error messages to help with debugging, while still ensuring response consistency.</p>
+<p>Trust can be set at two levels:</p>
+<ul>
+<li><strong>Pool level</strong> (<code>trusted</code> on the target) — default for all providers in the pool</li>
+<li><strong>Provider level</strong> (<code>trusted</code> inside a provider entry) — overrides the pool default for that specific provider</li>
+</ul>
+<p>This is the only exception to strict mode’s error standardization guarantees: when a provider is effectively trusted, its errors may be forwarded with full third-party details instead of being standardized.</p>
+<h3 id="configuration"><a class="header" href="#configuration">Configuration</a></h3>
+<p><strong>Single-provider (pool-level trusted):</strong></p>
+<pre><code class="language-json">{
+  "strict_mode": true,
+  "targets": {
+    "gpt-4": {
+      "url": "https://api.openai.com",
+      "onwards_key": "sk-...",
+      "trusted": true
+    },
+    "third-party": {
+      "url": "https://some-provider.com",
+      "onwards_key": "sk-..."
+    }
+  }
+}
+</code></pre>
+<p><strong>Uniform pool-level trusted:</strong></p>
+<pre><code class="language-json">{
+  "strict_mode": true,
+  "targets": {
+    "gpt-4-pool": {
+      "trusted": true,
+      "providers": [
+        { "url": "https://api.openai.com", "onwards_key": "sk-primary-..." },
+        { "url": "https://api.openai.com", "onwards_key": "sk-backup-..." }
+      ]
+    }
+  }
+}
+</code></pre>
+<p><strong>Mixed trust within a pool (per-provider override):</strong></p>
+<pre><code class="language-json">{
+  "strict_mode": true,
+  "targets": {
+    "gpt-4": {
+      "trusted": false,
+      "providers": [
+        { "url": "https://internal.example.com", "trusted": true },
+        { "url": "https://external.example.com" }
+      ]
+    }
+  }
+}
+</code></pre>
+<p>Here, the internal provider’s error responses keep their message, in the OpenAI envelope (see below). The external provider omits <code>trusted</code>, so it inherits the pool default (<code>false</code>) and has its error responses sanitized. This lets you mix trusted internal infrastructure with untrusted external providers inside a single pool.</p>
+<h3 id="behavior"><a class="header" href="#behavior">Behavior</a></h3>
+<p>When a pool is marked as <code>trusted: true</code>:</p>
+<p><strong>Success responses (200 OK) are STILL sanitized:</strong></p>
+<ul>
+<li>Model field IS rewritten to match the client’s request</li>
+<li>Provider-specific metadata IS removed (costs, trace IDs, custom fields)</li>
+<li>Response IS validated against OpenAI schemas</li>
+<li>Content-Length headers ARE updated correctly</li>
+<li>Streaming responses ARE parsed and sanitized line-by-line</li>
+</ul>
+<p><strong>Error responses (4xx, 5xx) bypass sanitization:</strong></p>
+<ul>
+<li>An error already in OpenAI’s <code>{"error": {...}}</code> envelope is forwarded unchanged: its message, metadata, provider-specific details (stack traces, debug info) and custom fields all reach the client</li>
+<li>An error in any other shape is rebuilt as an OpenAI envelope that keeps only the message: its top-level <code>message</code> (or a string <code>error</code>) becomes <code>error.message</code>, <code>error.type</code> follows the status as for sanitized errors, and the original <code>type</code>, <code>code</code>, <code>details</code> and other fields are dropped. Dynamo’s <code>{"message": ..., "type": "Bad Request", "code": 400}</code> is the common case; its context-length refusals get the code <code>context_length_exceeded</code></li>
+<li>An encoded (compressed) error body, or one larger than 64 KiB, is forwarded unchanged. If reading the body fails, the client gets the generic envelope for the status</li>
+</ul>
+<p>This allows you to get detailed debugging information from errors while maintaining response consistency for successful requests.</p>
+<h3 id="security-warning"><a class="header" href="#security-warning">Security Warning</a></h3>
+<p>⚠️ <strong>Use trusted providers carefully.</strong> Marking a provider as trusted bypasses error sanitization for that provider:</p>
+<p><strong>What is exposed for trusted providers:</strong></p>
+<ul>
+<li>Error details and stack traces from the provider</li>
+<li>Provider-specific error metadata (trace IDs, internal error codes)</li>
+<li>Debug information in error responses</li>
+</ul>
+<p><strong>What is NOT exposed (still sanitized):</strong></p>
+<ul>
+<li>Success responses are fully sanitized (model rewritten, metadata removed)</li>
+<li>Provider metadata in successful requests (costs, trace IDs) is still stripped</li>
+<li>Responses still match OpenAI schema exactly for successful requests</li>
+</ul>
+<p><strong>Only mark providers as trusted when you fully control or trust them.</strong> This typically means:</p>
+<ul>
+<li>Your own OpenAI/Anthropic accounts (providers using your API keys)</li>
+<li>Self-hosted models you operate</li>
+<li>Internal services you maintain</li>
+</ul>
+<p><strong>Do not mark third-party providers as trusted</strong> unless you want their detailed error messages exposed to your clients. Trusted providers are designed for debugging your own infrastructure, not for production use with external providers.</p>
+<h3 id="interaction-with-model-override-header"><a class="header" href="#interaction-with-model-override-header">Interaction with Model Override Header</a></h3>
+<p>Onwards supports the <code>model-override</code> header to route requests to different pools than specified in the request body. Trust is resolved from the <strong>provider that actually handles the request</strong> (after routing and provider selection), so it correctly reflects the resolved model rather than what the client specified in the body.</p>
+<p>This means if a client sends:</p>
+<ul>
+<li>Request body with <code>"model": "trusted-pool"</code></li>
+<li>Header with <code>model-override: untrusted-pool</code></li>
+</ul>
+<p>The request will route to <code>untrusted-pool</code> and <strong>sanitization will be applied</strong> based on that pool’s provider trust settings, preventing metadata leakage. Clients cannot bypass sanitization by exploiting mismatches between body and header model resolution.</p>
+<h2 id="implementation-details"><a class="header" href="#implementation-details">Implementation details</a></h2>
+<p>For developers working on the Onwards codebase:</p>
+<p><strong>Router architecture:</strong></p>
+<ul>
+<li>Strict mode uses typed Axum handlers defined in <code>src/strict/handlers.rs</code></li>
+<li>Each endpoint has dedicated request/response schema types in <code>src/strict/schemas/</code></li>
+<li>Requests are deserialized using serde, which automatically validates structure</li>
+<li><code>response_transform_fn</code> is skipped when strict mode is enabled to prevent double sanitization</li>
+</ul>
+<p><strong>Response sanitization:</strong></p>
+<ul>
+<li>Responses are deserialized through strict schemas (extra fields automatically dropped by serde)</li>
+<li>Malformed responses fail closed with standard errors - never passed through</li>
+<li>Model field is rewritten to match the original request model</li>
+<li>Re-serialized to ensure only defined fields are present</li>
+<li>Content-Length headers updated to match sanitized response size</li>
+<li>Applies to both non-streaming responses and SSE chunks</li>
+<li>SSE streams processed line-by-line to handle multi-line events and strip comments</li>
+</ul>
+<p><strong>Error handling:</strong></p>
+<ul>
+<li>Third-party errors are intercepted in <code>sanitize_error_response()</code></li>
+<li>Original error logged with <code>error!()</code> macro for server-side debugging</li>
+<li>Standard error generated based only on HTTP status code</li>
+<li>OpenAI-compatible format guaranteed via <code>error_response()</code> helper</li>
+<li>Deserialization failures return standard errors, never leak malformed responses</li>
+</ul>
+<p><strong>Trust resolution:</strong></p>
+<ul>
+<li><code>target_message_handler</code> resolves effective trust as <code>provider.trusted.unwrap_or(pool.trusted)</code> after provider selection</li>
+<li>The resolved trust is attached to the response via a <code>ResolvedTrust</code> extension</li>
+<li>Strict mode handlers read it via <code>ForwardResult.trusted</code> — no separate pool lookup needed</li>
+<li>Ensures trust reflects the actual provider that handled the request, including after fallback retries</li>
+</ul>
+<p><strong>Testing:</strong></p>
+<ul>
+<li>Request/response schema tests in each schema module</li>
+<li>Integration tests in <code>src/strict/handlers.rs</code> verify sanitization behavior</li>
+<li>Tests verify fail-closed behavior on malformed responses (no passthrough)</li>
+<li>Tests verify SSE multi-line events and comment stripping</li>
+<li>Tests verify Content-Length header correctness after sanitization</li>
+<li>Tests verify per-provider trusted overrides pool-level setting in both directions</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="response-headers.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="sanitization.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="response-headers.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="sanitization.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-c22b7243.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>
