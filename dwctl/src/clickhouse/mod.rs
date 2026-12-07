@@ -7,7 +7,9 @@ use reqwest::header::{CONTENT_ENCODING, CONTENT_TYPE};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
+pub mod reader;
 pub mod sink;
+pub use reader::{ClickHouseReader, SupplierClickhouseConfig};
 pub use sink::{ClickHouseSink, SinkHandle, SinkOptions};
 
 const USER_HEADER: &str = "X-ClickHouse-User";
@@ -90,6 +92,8 @@ pub enum ClickHouseError {
     Status { status: u16, body: String },
     #[error("failed to compress insert body: {0}")]
     Compress(#[from] std::io::Error),
+    #[error("failed to deserialize clickhouse response: {0}")]
+    Deserialize(String),
 }
 
 #[derive(Clone)]

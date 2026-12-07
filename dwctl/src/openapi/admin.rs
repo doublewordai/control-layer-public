@@ -128,6 +128,12 @@ impl Modify for AdminSecurityAddon {
         api::handlers::requests::aggregate_requests,
         api::handlers::requests::aggregate_by_user,
         api::handlers::queue::get_demand,
+        api::handlers::supplier::list_supplier_organizations,
+        api::handlers::supplier::create_supplier_organization,
+        api::handlers::supplier::update_supplier_organization,
+        api::handlers::supplier::delete_supplier_organization,
+        api::handlers::supplier::get_supplier_me,
+        api::handlers::supplier::get_supplier_overview,
     ),
     components(
         schemas(
@@ -225,6 +231,17 @@ impl Modify for AdminSecurityAddon {
             api::models::requests::RequestsAggregateResponse,
             api::handlers::config::ConfigResponse,
             api::handlers::config::BatchConfigResponse,
+            api::models::supplier::SupplierOrganizationResponse,
+            api::models::supplier::CreateSupplierOrganizationRequest,
+            api::models::supplier::UpdateSupplierOrganizationRequest,
+            api::models::supplier::SupplierMeQuery,
+            api::models::supplier::SupplierMeResponse,
+            api::models::supplier::SupplierOverviewQuery,
+            api::models::supplier::SupplierOverviewResponse,
+            api::models::supplier::SupplierOverviewKpis,
+            api::models::supplier::SupplierSiteSummary,
+            api::models::supplier::SupplierDisconnectedSite,
+            api::models::supplier::SupplierTimeseriesPoint,
         )
     ),
     tags(
@@ -242,6 +259,7 @@ impl Modify for AdminSecurityAddon {
         (name = "probes", description = "Probe monitoring API"),
         (name = "requests", description = "Request logging and analytics API"),
         (name = "monitoring", description = "Queue and system monitoring API"),
+        (name = "supplier", description = "Supplier portal and organization mapping API"),
     ),
     info(
         title = "Admin API",

@@ -465,6 +465,11 @@ async fn platform_keys_manage_configuration_without_customer_takeover(pool: PgPo
         .await
         .unwrap();
     let bearer = format!("Bearer {}", key.secret);
+    app.patch(&format!("/admin/api/v1/users/{}", actor.id))
+        .add_header("Authorization", &bearer)
+        .json(&json!({"toleration_preset": null}))
+        .await
+        .assert_status_forbidden();
     let own = app.get("/admin/api/v1/users/current").add_header("Authorization", &bearer).await;
     own.assert_status_ok();
     assert_eq!(own.json::<Value>()["is_admin"], false);

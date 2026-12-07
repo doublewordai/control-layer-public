@@ -132,10 +132,21 @@ pub fn decrypt_value(key: &[u8], ciphertext: &str) -> Result<String, KeystoreErr
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct KeystoreConfig {
     pub redis_url: String,
+    #[serde(default, skip_serializing)]
+    pub redis_password: Option<crate::config::DbSecret>,
     #[serde(default = "default_keystore_ttl_seconds")]
     pub default_ttl_seconds: u64,
     pub current_wrap_key_id: String,
     pub wrap_keys: HashMap<String, String>,
+}
+
+fn redis_pool_config(url: &str, password: Option<&str>) -> Result<RedisConfig, KeystoreError> {
+    match password {
+        None => Ok(RedisConfig::from_url(url)),
+        Some(_) => crate::realtime_inflight::connection_info(url, password)
+            .map(RedisConfig::from_connection_info)
+            .map_err(|e| KeystoreError::Config(format!("invalid keystore redis_url: {e}"))),
+    }
 }
 
 fn default_keystore_ttl_seconds() -> u64 {
@@ -162,7 +173,7 @@ impl Keystore {
             keys.insert(id.clone(), encryption::derive_encryption_key(secret));
         }
         let keyring = WrapKeyring::new(cfg.current_wrap_key_id.clone(), keys)?;
-        let pool = RedisConfig::from_url(cfg.redis_url.clone())
+        let pool = redis_pool_config(&cfg.redis_url, cfg.redis_password.as_deref())?
             .create_pool(Some(Runtime::Tokio1))
             .map_err(|e| KeystoreError::Config(format!("failed to create redis pool: {e}")))?;
         Ok(Self {
@@ -244,6 +255,7 @@ impl Keystore {
 pub(crate) fn test_keystore_config(current_id: &str, wrap_keys: &[(&str, &str)]) -> KeystoreConfig {
     KeystoreConfig {
         redis_url: "redis://127.0.0.1:1".into(),
+        redis_password: None,
         default_ttl_seconds: 300,
         current_wrap_key_id: current_id.into(),
         wrap_keys: wrap_keys.iter().map(|(id, secret)| (id.to_string(), secret.to_string())).collect(),
@@ -334,10 +346,33 @@ mod tests {
     fn keystore_config(secret: &str) -> KeystoreConfig {
         KeystoreConfig {
             redis_url: "redis://localhost:6379".into(),
+            redis_password: None,
             default_ttl_seconds: 300,
             current_wrap_key_id: "dev-1".into(),
             wrap_keys: HashMap::from([("dev-1".into(), secret.into())]),
         }
+    }
+
+    #[test]
+    fn redis_password_applies_over_the_url() {
+        let pool = redis_pool_config("rediss://:from-url@cache.example:6379/2", Some("from-file")).unwrap();
+        assert!(pool.url.is_none());
+        let info = redis::ConnectionInfo::from(pool.connection.unwrap());
+        assert_eq!(info.redis.password.as_deref(), Some("from-file"));
+        assert_eq!(info.redis.db, 2);
+        assert!(matches!(info.addr, redis::ConnectionAddr::TcpTls { .. }));
+        assert_eq!(info.addr.to_string(), "cache.example:6379");
+
+        let mut cfg = keystore_config("secret");
+        cfg.redis_password = Some("from-file".into());
+        assert!(Keystore::from_config(&cfg).is_ok());
+    }
+
+    #[test]
+    fn redis_url_is_used_as_given_without_a_password() {
+        let pool = redis_pool_config("redis://:from-url@cache.example:6379", None).unwrap();
+        assert_eq!(pool.url.as_deref(), Some("redis://:from-url@cache.example:6379"));
+        assert!(pool.connection.is_none());
     }
 
     #[test]

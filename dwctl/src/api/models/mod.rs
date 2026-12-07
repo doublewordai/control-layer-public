@@ -19,6 +19,7 @@ pub mod provider_display_configs;
 pub mod realtime_inflight_limits;
 pub mod requests;
 pub mod serving;
+pub mod supplier;
 pub mod tariffs;
 pub mod transactions;
 pub mod users;

@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { Users, UserPlus, Search, X, Trash2, Plus } from "lucide-react";
 import { useDebounce } from "@/hooks/useDebounce";
 import {
+  useUser,
   useUsers,
   useGroups,
   useDeleteGroup,
@@ -153,6 +154,7 @@ const UsersGroups: React.FC = () => {
 
   const { hasPermission } = useAuthorization();
   const isPlatformManager = hasPermission("users-groups");
+  const { data: viewer } = useUser("current");
   const { data: config } = useConfig();
 
   const handleSelectGroup = (groupId: string) => {
@@ -680,7 +682,7 @@ const UsersGroups: React.FC = () => {
             toleration_preset: activeUser.toleration_preset,
           }}
           canEditZdr={isPlatformManager}
-          canEditServing={false}
+          canEditOwnPreset={isPlatformManager && viewer?.id === activeUser.id}
           supportOnly
         />
       )}

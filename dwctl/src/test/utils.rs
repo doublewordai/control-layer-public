@@ -41,6 +41,12 @@ pub async fn create_test_app_state_with_config(pool: PgPool, config: crate::conf
             .with_retained_response_fence_seconds(config.background_services.batch_daemon.retention.max_late_writer_seconds),
     );
     let limiters = crate::limits::Limiters::new(&config.limits);
+    let supplier_clickhouse = config
+        .supplier_clickhouse
+        .as_ref()
+        .map(crate::clickhouse::ClickHouseReader::from_config)
+        .transpose()
+        .expect("Failed to create supplier ClickHouse reader");
     let shared_config = crate::SharedConfig::new(config);
 
     underway::run_migrations(&pool).await.expect("Failed to run underway migrations");
@@ -79,6 +85,7 @@ pub async fn create_test_app_state_with_config(pool: PgPool, config: crate::conf
         .response_store(response_store)
         .image_normalizer(image_normalizer)
         .key_policy_cache(crate::sync::key_policy::KeyPolicyCache::empty())
+        .maybe_supplier_clickhouse(supplier_clickhouse)
         .build()
 }
 
@@ -180,6 +187,12 @@ pub async fn create_test_app_state_with_database_pools(
             .with_retained_response_fence_seconds(config.background_services.batch_daemon.retention.max_late_writer_seconds),
     );
     let limiters = crate::limits::Limiters::new(&config.limits);
+    let supplier_clickhouse = config
+        .supplier_clickhouse
+        .as_ref()
+        .map(crate::clickhouse::ClickHouseReader::from_config)
+        .transpose()
+        .expect("Failed to create supplier ClickHouse reader");
     let shared_config = crate::SharedConfig::new(config);
 
     underway::run_migrations(&pool).await.expect("Failed to run underway migrations");
@@ -218,6 +231,7 @@ pub async fn create_test_app_state_with_database_pools(
         .response_store(response_store)
         .image_normalizer(image_normalizer)
         .key_policy_cache(crate::sync::key_policy::KeyPolicyCache::empty())
+        .maybe_supplier_clickhouse(supplier_clickhouse)
         .build()
 }
 
@@ -267,6 +281,7 @@ pub fn create_test_config() -> crate::config::Config {
     crate::config::Config {
         database_pooled_url: None,
         clickhouse: None,
+        supplier_clickhouse: None,
         prefix_chain: crate::prefix_chain::PrefixChainConfig::default(),
         request_routing: crate::request_logging::routing::RequestRoutingConfig::default(),
         reference_cache: crate::reference_cache::ReferenceCacheConfig::default(),
@@ -433,6 +448,7 @@ pub fn create_test_config() -> crate::config::Config {
         },
         onwards: crate::config::OnwardsConfig::default(),
         onboarding_url: None,
+        partner_portal_url: None,
         support_email: "support@test.com".to_string(),
         connections: Default::default(),
         image_normalizer: Default::default(),
@@ -609,6 +625,9 @@ pub async fn get_system_user(pool: &mut PgConnection) -> UserResponse {
         organizations: None,
         active_organization_id: None,
         onboarding_redirect_url: None,
+        has_partner_access: false,
+        has_supplier_staff_access: false,
+        supplier_organization_ids: Vec::new(),
         self_hosted_only: false,
         toleration_preset: Default::default(),
     }
@@ -798,6 +817,9 @@ pub async fn create_test_org(pool: &PgPool, created_by: UserId) -> UserResponse 
         organizations: None,
         active_organization_id: None,
         onboarding_redirect_url: None,
+        has_partner_access: false,
+        has_supplier_staff_access: false,
+        supplier_organization_ids: Vec::new(),
         self_hosted_only: false,
         toleration_preset: Default::default(),
     }

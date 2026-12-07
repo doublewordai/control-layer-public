@@ -8,7 +8,7 @@ vi.mock("../../../api/control-layer", () => ({
   useUpdateUser: () => ({ mutateAsync, isPending: false }),
   useConfig: () => ({
     data: {
-      scheduling_toleration_presets: [],
+      scheduling_toleration_presets: [{ id: "gpu", label: "GPU only", description: "Use GPU capacity." }],
       onwards: { strict_mode: false },
     },
   }),
@@ -92,10 +92,26 @@ describe("EditUserModal support permissions", () => {
       userId="customer-test" currentUser={{ name: "Customer", email: "customer@example.com", username: "customer",
         roles: ["StandardUser"], zero_data_retention: false }} />);
     const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.queryByRole("combobox", { name: "Scheduling tolerations preset" })).not.toBeInTheDocument();
     expect(dialog.queryByRole("checkbox", { name: /Platform Manager/ })).not.toBeInTheDocument();
     await user.click(dialog.getByRole("switch", { name: "Toggle zero data retention" }));
     await user.click(dialog.getByRole("button", { name: "Save Changes" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: "customer-test", data: { zero_data_retention: true } }));
+  });
+
+  it("clears a pinned preset without resubmitting ZDR", async () => {
+    mutateAsync.mockReset().mockResolvedValue({});
+    const user = userEvent.setup();
+    render(<EditUserModal isOpen supportOnly canEditOwnPreset canEditZdr onClose={vi.fn()} onSuccess={vi.fn()}
+      userId="manager-test" currentUser={{ name: "Manager", email: "manager@example.com", username: "manager",
+        roles: ["PlatformManager"], zero_data_retention: true, toleration_preset: "gpu" }} />);
+    const dialog = within(screen.getByRole("dialog"));
+    const preset = dialog.getByRole("combobox", { name: "Scheduling tolerations preset" });
+    expect(preset).toHaveTextContent("GPU only");
+    await user.click(preset);
+    await user.click(screen.getByRole("option", { name: /Default/ }));
+    await user.click(dialog.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: "manager-test", data: { toleration_preset: null } }));
   });
 
   it("cannot disable ZDR for another account", () => {

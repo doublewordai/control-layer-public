@@ -13,7 +13,7 @@ use crate::{
     },
     auth::permissions::{self as permissions, RequiresPermission, can_read_all_resources, can_read_own_resource, operation, resource},
     db::{
-        handlers::{Credits, Groups, Organizations, Repository, Users, users::UserFilter},
+        handlers::{Credits, Groups, Organizations, Repository, SupplierOrganizations, Users, users::UserFilter},
         models::users::{UserCreateDBRequest, UserUpdateDBRequest},
     },
     errors::{Error, Result},
@@ -27,6 +27,10 @@ use axum::{
 use rust_decimal::prelude::ToPrimitive;
 use serde::{Deserialize, Serialize};
 use tracing::error;
+
+fn can_edit_scheduling_preset(actor: &CurrentUser, account: UserId) -> bool {
+    permissions::can_update_all_resources(actor, Resource::Users) || (actor.id == account && actor.is_sso_platform_manager())
+}
 
 #[utoipa::path(
     get,
@@ -92,8 +96,6 @@ pub async fn list_users<P: PoolProvider>(
 
     let can_view_billing = permissions::has_permission(&current_user, Resource::Credits, Operation::ReadAll);
 
-    let can_update_all_users = permissions::can_update_all_resources(&current_user, Resource::Users);
-
     let (balances_map, purchased_ids) = if includes.contains(&"billing") && can_view_billing {
         let mut credits_repo = Credits::new(&mut conn);
         let balances = credits_repo.get_users_balances_bulk(&user_ids).await?;
@@ -121,7 +123,7 @@ pub async fn list_users<P: PoolProvider>(
     };
 
     for user in users {
-        let toleration_preset = if can_update_all_users {
+        let toleration_preset = if can_edit_scheduling_preset(&current_user, user.id) {
             user.toleration_preset.clone()
         } else {
             None
@@ -230,8 +232,7 @@ pub async fn get_user<P: PoolProvider>(
         id: target_user_id.to_string(),
     })?;
 
-    let can_update_all_users = permissions::can_update_all_resources(&current_user, Resource::Users);
-    let toleration_preset = if can_update_all_users {
+    let toleration_preset = if can_edit_scheduling_preset(&current_user, target_user_id) {
         user.toleration_preset.clone()
     } else {
         None
@@ -294,6 +295,12 @@ pub async fn get_user<P: PoolProvider>(
 
     if is_current {
         response = response.with_active_organization(current_user.active_organization);
+
+        let supplier_org_ids = SupplierOrganizations::new(&mut pool_conn)
+            .list_supplier_org_ids_for_user(current_user.id)
+            .await?;
+        let has_supplier_staff_access = can_read_all_resources(&current_user, Resource::SupplierOrganizations);
+        response = response.with_supplier_organizations(supplier_org_ids, has_supplier_staff_access);
 
         let is_first_login = response.last_login.is_none()
             || response
@@ -441,7 +448,8 @@ pub async fn update_user<P: PoolProvider>(
         });
     }
 
-    if !can_update_all_users && (user_data.self_hosted_only.is_some() || user_data.toleration_preset.is_some()) {
+    let can_edit_preset = can_edit_scheduling_preset(&current_user, user_id);
+    if (!can_update_all_users && user_data.self_hosted_only.is_some()) || (!can_edit_preset && user_data.toleration_preset.is_some()) {
         return Err(Error::InsufficientPermissions {
             required: Permission::Allow(Resource::Users, Operation::UpdateAll),
             action: Operation::UpdateAll,
@@ -502,11 +510,7 @@ pub async fn update_user<P: PoolProvider>(
         tracing::info!(actor_id = %current_user.id, target_user_id = %user_id,
             zero_data_retention = enabled, "zero data retention updated");
     }
-    let toleration_preset = if can_update_all_users {
-        user.toleration_preset.clone()
-    } else {
-        None
-    };
+    let toleration_preset = if can_edit_preset { user.toleration_preset.clone() } else { None };
     let mut response = UserResponse::from(user).with_toleration_preset(toleration_preset);
     if user_id == current_user.id {
         response.roles = current_user.roles.clone();

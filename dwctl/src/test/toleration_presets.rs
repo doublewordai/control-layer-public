@@ -408,6 +408,49 @@ async fn a_model_preset_pins_an_otherwise_default_account(pool: PgPool) {
 }
 
 #[dwctl_test_macros::test]
+async fn manager_edits_own_scheduling_preset(pool: PgPool) {
+    let f = Fixture::new(&pool).await;
+    let manager = create_test_user_with_roles(&pool, vec![Role::PlatformManager]).await;
+    let headers = add_auth_headers(&manager);
+    let path = format!("/admin/api/v1/users/{}", manager.id);
+    let patch = |data: Value| {
+        f.server
+            .patch(&path)
+            .add_header(&headers[0].0, &headers[0].1)
+            .add_header(&headers[1].0, &headers[1].1)
+            .json(&data)
+    };
+    patch(json!({"toleration_preset": "unknown-preset"}))
+        .await
+        .assert_status_bad_request();
+    patch(json!({"toleration_preset": "gpu", "self_hosted_only": true}))
+        .await
+        .assert_status(StatusCode::FORBIDDEN);
+    let pinned = patch(json!({"toleration_preset": "gpu"})).await;
+    pinned.assert_status_ok();
+    assert_eq!(pinned.json::<Value>()["toleration_preset"], "gpu");
+
+    let list = f
+        .server
+        .get("/admin/api/v1/users")
+        .add_query_param("search", &manager.username)
+        .add_header(&headers[0].0, &headers[0].1)
+        .add_header(&headers[1].0, &headers[1].1)
+        .await;
+    list.assert_status_ok();
+    assert_eq!(list.json::<Value>()["data"][0]["toleration_preset"], "gpu");
+    patch(json!({"toleration_preset": null})).await.assert_status_ok();
+    let current = f
+        .server
+        .get(&path)
+        .add_header(&headers[0].0, &headers[0].1)
+        .add_header(&headers[1].0, &headers[1].1)
+        .await;
+    current.assert_status_ok();
+    assert!(current.json::<Value>().get("toleration_preset").is_none());
+}
+
+#[dwctl_test_macros::test]
 async fn support_cannot_change_a_customer_preset(pool: PgPool) {
     let f = Fixture::new(&pool).await;
     let headers = add_auth_headers(&create_test_admin_user(&pool, Role::PlatformManager).await);

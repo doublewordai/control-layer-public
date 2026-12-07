@@ -13,7 +13,9 @@ use crate::{
     auth::permissions::{
         can_manage_org_resource, can_read_all_resources, can_read_own_resource, can_update_all_resources, can_update_own_resource,
     },
-    db::handlers::{Credits, Organizations, Repository, Users, api_keys::ApiKeys, organizations::OrganizationFilter},
+    db::handlers::{
+        Credits, Organizations, Repository, SupplierOrganizations, Users, api_keys::ApiKeys, organizations::OrganizationFilter,
+    },
     db::models::organizations::{OrganizationCreateDBRequest, OrganizationUpdateDBRequest},
     email::EmailService,
     errors::{Error, Result},
@@ -31,6 +33,15 @@ use axum::{
 };
 
 const MAX_ORGS_PER_USER: i64 = 3;
+
+async fn resolve_invite_base_url(config: &crate::config::Config, org_id: UserId, conn: &mut sqlx::PgConnection) -> Result<String> {
+    if let Some(partner_url) = config.partner_portal_url.as_deref().map(str::trim).filter(|u| !u.is_empty())
+        && SupplierOrganizations::new(conn).is_supplier_organization(org_id).await?
+    {
+        return Ok(partner_url.trim_end_matches('/').to_string());
+    }
+    Ok(config.dashboard_url.trim_end_matches('/').to_string())
+}
 
 fn org_email_name(display_name: Option<&str>, username: &str) -> String {
     display_name
@@ -919,7 +930,8 @@ pub async fn resend_invite<P: PoolProvider>(
         .unwrap_or_else(|| sender.as_ref().map(|u| u.username.clone()).unwrap_or_default());
 
     let config = state.current_config();
-    let invite_link = format!("{}/org-invite?token={}", config.dashboard_url.trim_end_matches('/'), token);
+    let invite_base_url = resolve_invite_base_url(&config, id, &mut pool_conn).await?;
+    let invite_link = format!("{invite_base_url}/org-invite?token={token}");
     let email_service = EmailService::new(&config)?;
     if let Err(e) = email_service
         .send_org_invite_email(&email, &org_name, &sender_name, &role, &invite_link)
@@ -2045,7 +2057,8 @@ pub async fn invite_member<P: PoolProvider>(
         .unwrap_or_else(|| inviter.as_ref().map(|u| u.username.clone()).unwrap_or_default());
 
     let config = state.current_config();
-    let invite_link = format!("{}/org-invite?token={}", config.dashboard_url.trim_end_matches('/'), token);
+    let invite_base_url = resolve_invite_base_url(&config, id, &mut pool_conn).await?;
+    let invite_link = format!("{invite_base_url}/org-invite?token={token}");
     let email_service = EmailService::new(&config)?;
     if let Err(e) = email_service
         .send_org_invite_email(&email, &org_name, &inviter_name, role, &invite_link)

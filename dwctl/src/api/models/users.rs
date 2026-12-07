@@ -168,6 +168,13 @@ pub struct UserResponse {
     pub active_organization_id: Option<UserId>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub onboarding_redirect_url: Option<String>,
+    #[serde(default)]
+    pub has_partner_access: bool,
+    #[serde(default)]
+    pub has_supplier_staff_access: bool,
+    #[serde(default)]
+    #[schema(value_type = Vec<String>, format = "uuid")]
+    pub supplier_organization_ids: Vec<UserId>,
 }
 
 #[derive(Debug, Deserialize, IntoParams, ToSchema)]
@@ -298,6 +305,9 @@ impl From<UserDBResponse> for UserResponse {
             organizations: None,
             active_organization_id: None,
             onboarding_redirect_url: None,
+            has_partner_access: false,
+            has_supplier_staff_access: false,
+            supplier_organization_ids: Vec::new(),
         }
     }
 }
@@ -335,6 +345,13 @@ impl UserResponse {
 
     pub fn with_onboarding_redirect_url(mut self, url: String) -> Self {
         self.onboarding_redirect_url = Some(url);
+        self
+    }
+
+    pub fn with_supplier_organizations(mut self, supplier_organization_ids: Vec<UserId>, has_supplier_staff_access: bool) -> Self {
+        self.has_supplier_staff_access = has_supplier_staff_access;
+        self.has_partner_access = !supplier_organization_ids.is_empty() || has_supplier_staff_access;
+        self.supplier_organization_ids = supplier_organization_ids;
         self
     }
 }

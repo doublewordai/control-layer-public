@@ -59,6 +59,24 @@ describe("UsersGroups Component", () => {
     });
   });
 
+  it("lets a manager set their own scheduling preset without changing other fields", async () => {
+    const user = userEvent.setup();
+    const patches: unknown[] = [];
+    server.use(http.patch("/admin/api/v1/users/:id", async ({ request }) => {
+      patches.push(await request.json());
+      return HttpResponse.json({});
+    }));
+    render(<UsersGroups />, { wrapper: createWrapper() });
+    const row = await screen.findByRole("row", { name: /sarah.chen@acme.com/i });
+    await user.click(within(row).getByRole("button", { name: "Edit" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("button", { name: "Save Changes" })).toBeDisabled();
+    await user.click(dialog.getByRole("combobox", { name: "Scheduling tolerations preset" }));
+    await user.click(screen.getByRole("option", { name: "No overflow capacity" }));
+    await user.click(dialog.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(patches).toEqual([{ toleration_preset: "no-overflow" }]));
+  });
+
   it("keeps the user search box mounted and focused while results reload", async () => {
     const user = userEvent.setup();
     const { container } = render(<UsersGroups />, { wrapper: createWrapper() });

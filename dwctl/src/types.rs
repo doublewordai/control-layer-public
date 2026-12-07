@@ -67,6 +67,7 @@ pub enum Resource {
     ApiSpec,
     ModelCatalogue,
     OpenRouterPricing,
+    SupplierOrganizations,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

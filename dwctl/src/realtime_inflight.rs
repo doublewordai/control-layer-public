@@ -334,7 +334,7 @@ impl fmt::Debug for RealtimeInflightLimiter {
     }
 }
 
-fn connection_info(url: &str, password: Option<&str>) -> redis::RedisResult<redis::ConnectionInfo> {
+pub(crate) fn connection_info(url: &str, password: Option<&str>) -> redis::RedisResult<redis::ConnectionInfo> {
     let mut info = redis::IntoConnectionInfo::into_connection_info(url)?;
     if let Some(password) = password {
         info.redis.password = Some(password.to_string());

@@ -1,5 +1,8 @@
+# Node.js for the dashboard build, copied into the builder below.
+FROM node:20.20.2-bookworm-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0 AS node
+
 # Dependency planner stage
-FROM lukemathwalker/cargo-chef:latest-rust-1.99.0-slim AS chef
+FROM lukemathwalker/cargo-chef:0.1.78-rust-1.99.0-slim@sha256:bcda2cef02bedabfaf433379d82fecd02c0a428fb66fe28ab2d65c25c3db3b5e AS chef
 WORKDIR /app
 
 FROM chef AS planner
@@ -24,10 +27,12 @@ RUN apt-get update && apt-get install -y \
     libssl-dev \
     make \
     curl \
-    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
-    && apt-get install -y nodejs \
-    && rm -rf /var/lib/apt/lists/* \
-    && npm install -g pnpm@10
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+    && npm install -g pnpm@10.34.7
 
 # Build dependencies (cached unless Cargo.toml/Cargo.lock change)
 COPY --from=planner /app/recipe.json recipe.json

@@ -78,6 +78,8 @@ pub struct Config {
     pub onwards: OnwardsConfig,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub onboarding_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub partner_portal_url: Option<String>,
     pub support_email: String,
     #[serde(default)]
     pub connections: ConnectionsConfig,
@@ -97,6 +99,8 @@ pub struct Config {
     pub cache: CacheConfig,
     #[serde(default)]
     pub clickhouse: Option<crate::clickhouse::ClickhouseConfig>,
+    #[serde(default)]
+    pub supplier_clickhouse: Option<crate::clickhouse::SupplierClickhouseConfig>,
     #[serde(default)]
     pub prefix_chain: crate::prefix_chain::PrefixChainConfig,
     #[serde(default)]
@@ -2580,6 +2584,7 @@ impl Default for Config {
             email: EmailConfig::default(),
             onwards: OnwardsConfig::default(),
             onboarding_url: None,
+            partner_portal_url: None,
             support_email: "support@doubleword.ai".to_string(),
             connections: ConnectionsConfig::default(),
             image_normalizer: crate::image_normalizer::ImageNormalizerConfig::default(),
@@ -2590,6 +2595,7 @@ impl Default for Config {
             account_prices: AccountPricesConfig::default(),
             cache: CacheConfig::default(),
             clickhouse: None,
+            supplier_clickhouse: None,
             prefix_chain: crate::prefix_chain::PrefixChainConfig::default(),
             request_routing: crate::request_logging::routing::RequestRoutingConfig::default(),
             reference_cache: crate::reference_cache::ReferenceCacheConfig::default(),
@@ -3207,6 +3213,13 @@ impl Config {
             });
         }
         if let Some(ch) = &self.clickhouse
+            && let Err(e) = ch.validate()
+        {
+            return Err(Error::Internal {
+                operation: format!("Config validation: {e}"),
+            });
+        }
+        if let Some(ch) = &self.supplier_clickhouse
             && let Err(e) = ch.validate()
         {
             return Err(Error::Internal {
@@ -4051,6 +4064,36 @@ openrouter:
             let dump = serde_json::to_string(&config).unwrap();
             assert!(!dump.contains("redis-pass"), "password serialized: {dump}");
             assert!(!format!("{limits:?}").contains("redis-pass"), "password in Debug output");
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn keystore_redis_password_from_secrets_file() {
+        Jail::expect_with(|jail| {
+            jail.create_file(
+                "test.yaml",
+                "secret_key: hello\nkeystore:\n  redis_url: rediss://keystore.example:6379\n  current_wrap_key_id: k1\n  wrap_keys:\n    k1: k1-yaml\n",
+            )?;
+            jail.create_file("secrets.yaml", "keystore:\n  redis_password: \"keystore-pass\"\n")?;
+            jail.set_env("DWCTL_SECRETS_FILE", "secrets.yaml");
+            let config = Config::load(&Args {
+                config: "test.yaml".into(),
+                validate: false,
+            })?;
+
+            let keystore = config.keystore.as_ref().expect("keystore configured");
+            assert_eq!(keystore.redis_url, "rediss://keystore.example:6379");
+            assert_eq!(keystore.redis_password.as_deref(), Some("keystore-pass"));
+            assert!(
+                config
+                    .secrets_report
+                    .sources
+                    .contains(&("keystore.redis_password".to_string(), crate::secrets_file::Source::File))
+            );
+            let dump = serde_json::to_string(&config).unwrap();
+            assert!(!dump.contains("keystore-pass"), "password serialized: {dump}");
+            assert!(!format!("{keystore:?}").contains("keystore-pass"), "password in Debug output");
             Ok(())
         });
     }

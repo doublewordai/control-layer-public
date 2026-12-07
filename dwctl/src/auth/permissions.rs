@@ -184,6 +184,15 @@ pub mod resource {
             Resource::ApiSpec
         }
     }
+
+    #[derive(Default)]
+    pub struct SupplierOrganizations;
+
+    impl From<SupplierOrganizations> for Resource {
+        fn from(_: SupplierOrganizations) -> Resource {
+            Resource::SupplierOrganizations
+        }
+    }
 }
 
 pub mod operation {

@@ -51,6 +51,7 @@ pub mod requests;
 pub mod serving;
 pub mod sla_capacity;
 pub mod static_assets;
+pub mod supplier;
 pub mod support;
 pub mod transactions;
 pub mod unverified_volume;

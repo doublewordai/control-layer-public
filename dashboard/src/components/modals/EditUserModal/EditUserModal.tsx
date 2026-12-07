@@ -39,6 +39,7 @@ interface EditUserModalProps {
   canEditZdr?: boolean;
   supportOnly?: boolean;
   canEditServing?: boolean;
+  canEditOwnPreset?: boolean;
 }
 
 const inputClass =
@@ -61,6 +62,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
   canEditZdr = false,
   supportOnly = false,
   canEditServing = false,
+  canEditOwnPreset = false,
 }) => {
   const [formData, setFormData] = useState({
     display_name: currentUser.name,
@@ -75,6 +77,15 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
   const updateUserMutation = useUpdateUser();
   const { data: config } = useConfig();
 
+  const supportChanges = {
+    ...(canEditZdr && !currentUser.zero_data_retention && formData.zero_data_retention
+      ? { zero_data_retention: true }
+      : {}),
+    ...(canEditOwnPreset && formData.toleration_preset !== (currentUser.toleration_preset ?? null)
+      ? { toleration_preset: formData.toleration_preset }
+      : {}),
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -82,7 +93,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
     try {
       await updateUserMutation.mutateAsync({
         id: userId,
-        data: supportOnly ? { zero_data_retention: true } : {
+        data: supportOnly ? supportChanges : {
           display_name: formData.display_name.trim() || undefined,
           avatar_url: formData.avatar_url.trim() || undefined,
           roles: formData.roles,
@@ -342,18 +353,18 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
                   aria-label="Toggle no external-provider fallback"
                 />
               </div>
-              <SchedulingTolerations
-                preset={formData.toleration_preset}
-                presets={config?.scheduling_toleration_presets}
-                canEdit={canEditServing}
-                onChange={(next) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    toleration_preset: next,
-                  }))
-                }
-              />
             </section>
+          )}
+
+          {(canEditServing || canEditOwnPreset) && (
+            <SchedulingTolerations
+              preset={formData.toleration_preset}
+              presets={config?.scheduling_toleration_presets}
+              canEdit
+              onChange={(preset) =>
+                setFormData((prev) => ({ ...prev, toleration_preset: preset }))
+              }
+            />
           )}
         </form>
 
@@ -369,7 +380,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
           <Button
             type="submit"
             form="edit-user-form"
-            disabled={updateUserMutation.isPending || (supportOnly && (!formData.zero_data_retention || currentUser.zero_data_retention))}
+            disabled={updateUserMutation.isPending || (supportOnly && Object.keys(supportChanges).length === 0)}
           >
             {updateUserMutation.isPending ? (
               <>

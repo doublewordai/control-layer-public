@@ -49,10 +49,9 @@ export function SchedulingTolerations({
             </Label>
             <InfoTip>
               <p className="text-sm">
-                Pins every inference request from this account to a scheduling
-                toleration preset. A backend that honours tolerations uses it
-                to decide which capacity may serve the request. Separate from
-                the gateway's provider fallback setting above.
+                Sets the default for this account’s realtime and batch requests
+                across all models. A model or serving class can override it.
+                The backend uses these tolerations to select eligible capacity.
               </p>
             </InfoTip>
           </div>

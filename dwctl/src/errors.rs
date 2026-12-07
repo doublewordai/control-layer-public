@@ -162,6 +162,10 @@ impl Error {
                         (Some("user_organizations"), Some(c)) if c.contains("invite_email") => {
                             "A pending invite already exists for this email address".to_string()
                         }
+                        (Some("supplier_organizations"), Some(c)) if c.contains("supplier_name") => {
+                            "A supplier organization with this supplier name already exists".to_string()
+                        }
+                        (Some("supplier_organizations"), _) => "This organization is already mapped to a supplier".to_string(),
                         _ => "Resource already exists".to_string(),
                     }
                 }
@@ -300,6 +304,14 @@ impl IntoResponse for Error {
                     (Some("inference_endpoints"), Some(c)) if c.contains("url") => {
                         ("An endpoint with this URL already exists".to_string(), "endpoint")
                     }
+                    (Some("supplier_organizations"), Some(c)) if c.contains("supplier_name") => (
+                        "A supplier organization with this supplier name already exists".to_string(),
+                        "supplier_organization",
+                    ),
+                    (Some("supplier_organizations"), _) => (
+                        "This organization is already mapped to a supplier".to_string(),
+                        "supplier_organization",
+                    ),
                     _ => ("Resource already exists".to_string(), "unknown"),
                 };
 

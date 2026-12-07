@@ -563,6 +563,7 @@ mod tests {
             internal_credentials: state.internal_credentials.clone(),
             api_key_usage: Default::default(),
             openrouter_refresh: Default::default(),
+            supplier_clickhouse: None,
         };
 
         let request = axum::http::Request::builder()
@@ -681,6 +682,7 @@ mod tests {
             internal_credentials: state.internal_credentials.clone(),
             api_key_usage: Default::default(),
             openrouter_refresh: Default::default(),
+            supplier_clickhouse: None,
         };
 
         let header_external_user_id = header_user.external_user_id.as_ref().unwrap_or(&header_user.username);
@@ -801,6 +803,7 @@ mod tests {
             internal_credentials: state.internal_credentials.clone(),
             api_key_usage: Default::default(),
             openrouter_refresh: Default::default(),
+            supplier_clickhouse: None,
         };
 
         let external_user_id = user.external_user_id.as_ref().unwrap_or(&user.username);
@@ -985,6 +988,7 @@ mod tests {
             internal_credentials: state.internal_credentials.clone(),
             api_key_usage: Default::default(),
             openrouter_refresh: Default::default(),
+            supplier_clickhouse: None,
         };
 
         let external_user_id = user.external_user_id.as_ref().unwrap_or(&user.username);
@@ -1104,6 +1108,7 @@ mod tests {
             internal_credentials: state.internal_credentials.clone(),
             api_key_usage: Default::default(),
             openrouter_refresh: Default::default(),
+            supplier_clickhouse: None,
         };
 
         let request = axum::http::Request::builder()

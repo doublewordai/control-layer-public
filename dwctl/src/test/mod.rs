@@ -22,6 +22,7 @@ pub mod serving_classes;
 pub mod sigterm_drain;
 pub mod sla;
 pub mod strict_mode;
+pub mod supplier;
 pub mod template;
 pub mod toleration_presets;
 pub mod utils;

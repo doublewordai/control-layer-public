@@ -15,6 +15,11 @@ dashboard_url: "http://localhost:5173"
 # When set, users who have never logged in will be redirected here after authentication.
 # onboarding_url: "https://onboarding.doubleword.ai"
 
+# Optional base URL for the supplier/partner portal.
+# When set, organization invites for organizations registered in `supplier_organizations`
+# use this base URL instead of `dashboard_url`.
+# partner_portal_url: "https://partners.example.com"
+
 # Email address where support requests are sent
 # support_email: "support@doubleword.ai"
 
@@ -443,6 +448,8 @@ scheduling:
 keystore:
  # Redis holding the wrapped per-request keys (single instance, AOF on).
  redis_url: "redis://localhost:6379"
+ # Optional password for redis_url, applied over any password in the URL. Set it
+ # in the secrets file (keystore.redis_password) to keep the URL in plain config.
  # TTL applied to every stored key. Set it above the longest flex completion
  # window plus a retrieval grace, or in-flight requests self-destruct before
  # they are processed.
@@ -799,6 +806,15 @@ cache:
 #   database: "clay"
 #   user: "dwctl"
 #   password: ""
+
+# Optional read-only ClickHouse connection for the supplier portal API
+# (uses a dedicated readonly=2 reader credential; omit to disable supplier overview queries).
+# supplier_clickhouse:
+#   endpoint_url: "https://<service>.<region>.aws.clickhouse.cloud:8443"
+#   database: "clay"
+#   user: "dwctl_supplier"
+#   password: ""
+#   timeout_secs: 30
 
 # Prefix-chain capture: per chat-completions request, keyed hashes of the prompt's
 # content blocks plus per-block token counts, written to ClickHouse. No content.

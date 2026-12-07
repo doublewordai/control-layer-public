@@ -174,6 +174,7 @@ where
     pub api_key_usage: api_key_usage::ApiKeyUsage,
     #[builder(default)]
     pub openrouter_refresh: openrouter::refresh::ListingRefresher,
+    pub supplier_clickhouse: Option<crate::clickhouse::ClickHouseReader>,
 }
 
 impl<P> AppState<P>
@@ -1833,6 +1834,16 @@ pub async fn build_router(
             get(api::handlers::organizations::get_onboarding_context),
         )
         .route("/session/organization", post(api::handlers::organizations::set_active_organization))
+        .route(
+            "/admin/supplier-organizations",
+            get(api::handlers::supplier::list_supplier_organizations).post(api::handlers::supplier::create_supplier_organization),
+        )
+        .route(
+            "/admin/supplier-organizations/{organization_id}",
+            patch(api::handlers::supplier::update_supplier_organization).delete(api::handlers::supplier::delete_supplier_organization),
+        )
+        .route("/supplier/me", get(api::handlers::supplier::get_supplier_me))
+        .route("/supplier/overview", get(api::handlers::supplier::get_supplier_overview))
         .route("/support/requests", post(api::handlers::support::submit_support_request))
         .route("/batches/requests", get(api::handlers::batch_requests::list_batch_requests))
         .route(
@@ -3950,6 +3961,13 @@ impl Application {
             openrouter_refresh
         };
 
+        let supplier_clickhouse = config
+            .supplier_clickhouse
+            .as_ref()
+            .map(crate::clickhouse::ClickHouseReader::from_config)
+            .transpose()
+            .context("Failed to initialize supplier ClickHouse reader")?;
+
         let mut app_state = AppState::builder()
             .db(db_pools.clone())
             .config(shared_config.clone())
@@ -3968,6 +3986,7 @@ impl Application {
             .internal_credentials(internal_credentials)
             .api_key_usage(bg_services.api_key_usage.clone())
             .openrouter_refresh(openrouter_refresh)
+            .maybe_supplier_clickhouse(supplier_clickhouse)
             .build();
 
         if let Some(config_path) = config_path {
